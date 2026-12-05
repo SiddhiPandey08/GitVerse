@@ -10,13 +10,40 @@
 
 #dashboardContainer {
   display: grid;
-  /* Left sidebar fixed, middle grows dynamically, right panel fixed */
-  grid-template-columns: 320px minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(220px, 1fr) minmax(360px, 2fr) minmax(240px, 1fr);
   gap: 24px;
   width: 100%;
   max-width: 100%; /* Stretch across entire viewport width */
   padding: 24px 32px 60px; /* Comfortable padding on screen edges */
   box-sizing: border-box;
+}
+
+@media (max-width: 1200px) {
+  #dashboardContainer {
+    grid-template-columns: minmax(210px, 0.8fr) minmax(0, 1.6fr);
+  }
+
+  #dashboardContainer > aside:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 1000px) {
+  #dashboardContainer {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px;
+  }
+
+  #dashboardContainer > aside:last-child {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  #dashboardContainer {
+    gap: 16px;
+    padding: 16px 12px 40px;
+  }
 }
 
 #dashboardContainer > aside,
@@ -192,6 +219,81 @@
 }
 
 /* ==========================================================================
+   Activity Feed
+   ========================================================================== */
+
+.activity-feed {
+  min-width: 0;
+}
+
+.activity-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.activity-card {
+  display: flex;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-color, #30363d);
+}
+
+.activity-card:last-child {
+  border-bottom: none;
+}
+
+.activity-icon {
+  display: grid;
+  flex: 0 0 24px;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-surface-hover, #21262d);
+  color: var(--link-blue, #4493f8);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.activity-content {
+  min-width: 0;
+}
+
+.activity-summary,
+.activity-description,
+.activity-time {
+  margin: 0;
+}
+
+.activity-summary {
+  color: var(--text-primary, #f0f6fc);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.activity-repo {
+  color: var(--link-blue, #4493f8);
+  font-weight: 600;
+}
+
+.activity-description {
+  overflow: hidden;
+  margin-top: 3px;
+  color: var(--text-secondary, #8b949e);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-time {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-secondary, #8b949e);
+  font-size: 0.68rem;
+}
+
+/* ========================================================================== 
    Events Sidebar
    ========================================================================== */
 

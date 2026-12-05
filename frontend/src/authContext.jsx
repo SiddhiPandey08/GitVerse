@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import client from "./api/client";
+import { disconnectAllSockets } from "./utils/socketManager";
 
 const AuthContext = createContext(null);
 
@@ -13,7 +14,11 @@ export const AuthProvider = ({ children }) => {
     const userId = localStorage.getItem("userId");
     const token = localStorage.getItem("token");
     if (userId && token) {
-      setCurrUser({ _id: userId, id: userId });
+      setCurrUser({
+        _id: userId,
+        id: userId,
+        username: localStorage.getItem("username") || "",
+      });
     }
     setLoading(false);
   }, []);
@@ -21,6 +26,8 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("userId");
+    localStorage.removeItem("username");
+    disconnectAllSockets();
     delete client.defaults.headers.common.Authorization;
     setCurrUser(null);
   };

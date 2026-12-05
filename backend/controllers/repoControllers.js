@@ -6,6 +6,7 @@
 //           models/channelModel.js (for socket disconnect on collaborator removal).
 
 import Repository from "../models/repoModel.js";
+import mongoose from "mongoose";
 import User from "../models/userModel.js";
 import Issue from "../models/issueModel.js";
 import Commit from "../models/commitModel.js";
@@ -13,6 +14,12 @@ import Channel from "../models/channelModel.js";
 import { s3, S3_BUCKET } from "../config/aws-config.js";
 import { getRepoAccess, sameId } from "../utils/repoAccess.js";
 import { postChannelMessage } from "../utils/chatHelpers.js";
+import {
+  diffCommitSnapshots,
+  extendSnapshot,
+  resolveCommitSnapshot,
+} from "../utils/commitDiff.js";
+import { handleControllerError } from "../utils/handleControllerError.js";
 
 export const createRepository = async (req, res) => {
   // `owner` comes from the verified JWT (req.user), never from the request body,
@@ -37,15 +44,37 @@ export const createRepository = async (req, res) => {
 
     const result = await newRepo.save();
 
+    await Channel.bulkWrite(
+      ["general", "collab-requests", "meetings"].map((name) => ({
+        updateOne: {
+          filter: { repo: result._id, name },
+          update: {
+            $setOnInsert: {
+              repo: result._id,
+              name,
+              createdBy: owner,
+            },
+          },
+          upsert: true,
+        },
+      })),
+    );
+
     await Commit.create({
       author: owner,
       message: "Initial commit",
       repository: result._id,
+      parent: null,
+      snapshot: [],
+      snapshotVersion: 1,
+      fileCount: 0,
+      additions: 0,
+      deletions: 0,
     });
 
     return res.status(201).send(result);
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -66,7 +95,7 @@ export const getAllRepositories = async (req, res) => {
       .populate("issues");
     res.status(200).json({ repositories });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -76,6 +105,10 @@ export const getRepositoryById = async (req, res) => {
   const { repoId } = req.params;
 
   try {
+    if (!mongoose.isValidObjectId(repoId)) {
+      return res.status(400).json({ message: "Invalid repository id" });
+    }
+
     // Use getRepoAccess so private repos are hidden from non-members.
     const access = await getRepoAccess(repoId, req.user);
     if (!access) {
@@ -91,10 +124,86 @@ export const getRepositoryById = async (req, res) => {
       return res.status(404).json({ message: "Repository not found" });
     }
 
-    // Attach the caller's role so the frontend doesn't have to recalculate it.
-    res.status(200).json({ ...result.toObject(), role: access.role });
+    const [starCount, currentUser, storedCommits] = await Promise.all([
+      User.countDocuments({ starredRepositories: result._id }),
+      User.findById(req.user._id).select("starredRepositories"),
+      Commit.find({ repository: result._id })
+        .sort({ createdAt: 1, _id: 1 })
+        .populate("author", "username"),
+    ]);
+
+    const snapshots = new Map();
+    let previousSnapshot = [];
+    for (const commit of storedCommits) {
+      const parentSnapshot = commit.parent
+        ? snapshots.get(String(commit.parent)) || []
+        : previousSnapshot;
+      const snapshot = await resolveCommitSnapshot(commit, parentSnapshot);
+      snapshots.set(String(commit._id), snapshot);
+      previousSnapshot = snapshot;
+    }
+
+    const latestCommit = storedCommits[storedCommits.length - 1] || null;
+    const latestSnapshot = latestCommit
+      ? snapshots.get(String(latestCommit._id)) || []
+      : [];
+    const languageBytes = new Map();
+    let totalSize = 0;
+    for (const file of latestSnapshot) {
+      const size = Buffer.byteLength(file.content, "utf8");
+      totalSize += size;
+      const extension = file.path.split("/").pop().split(".").pop().toLowerCase();
+      const language = ({
+        js: "JavaScript", jsx: "JavaScript", mjs: "JavaScript", cjs: "JavaScript",
+        ts: "TypeScript", tsx: "TypeScript", py: "Python", java: "Java",
+        css: "CSS", scss: "CSS", html: "HTML", htm: "HTML", go: "Go",
+        rs: "Rust", rb: "Ruby", php: "PHP", sql: "SQL", md: "Markdown",
+        markdown: "Markdown", json: "JSON", yml: "YAML", yaml: "YAML",
+      })[extension] || "Other";
+      languageBytes.set(language, (languageBytes.get(language) || 0) + size);
+    }
+
+    const owner = result.owner?.toObject ? result.owner.toObject() : result.owner;
+    const collaborators = [
+      ...(owner ? [{ ...owner, role: "owner" }] : []),
+      ...(result.collaborators || []).filter(Boolean).map((collaborator) => ({
+        ...(collaborator.toObject ? collaborator.toObject() : collaborator),
+        role: "collaborator",
+      })),
+    ];
+    const acceptedCollaboratorCount = collaborators.filter(
+      (person) => person.role === "collaborator",
+    ).length;
+    const viewerId = String(req.user._id);
+    if (!collaborators.some((person) => String(person._id) === viewerId)) {
+      collaborators.push({
+        _id: viewerId,
+        username: req.user.username,
+        role: "viewer",
+      });
+    }
+
+    const lastCommit = latestCommit?.toObject();
+    if (lastCommit) delete lastCommit.snapshot;
+    res.status(200).json({
+      ...result.toObject(),
+      role: access.role,
+      acceptedCollaboratorCount,
+      isStarred: Boolean(currentUser?.starredRepositories?.some((id) => sameId(id, result._id))),
+      starCount,
+      languages: [...languageBytes]
+        .map(([name, bytes]) => ({
+          name,
+          percent: totalSize ? Math.round((bytes / totalSize) * 1000) / 10 : 0,
+        }))
+        .sort((a, b) => b.percent - a.percent),
+      fileCount: latestSnapshot.length,
+      totalSize,
+      lastCommit: lastCommit || null,
+      collaborators,
+    });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -118,7 +227,7 @@ export const getRepositoryByName = async (req, res) => {
     }
     res.status(200).json(result);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -144,14 +253,14 @@ export const getRepositoryByOwner = async (req, res) => {
       repositories: visibleRepositories,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
 // Returns repos owned by the user plus repos where they're a collaborator,
 // each decorated with a `role` field so the dashboard can show "owner" vs
-// "collaborator" without a second API call.  The outer array shape is kept
-// the same as before (raw array, not wrapped) so frontend code doesn't break.
+// "collaborator" without a second API call. The response is wrapped so all
+// repository list consumers use the same shape.
 export const getRepositoriesForCurrUser = async (req, res) => {
   const { currUserId } = req.params;
   try {
@@ -179,9 +288,9 @@ export const getRepositoriesForCurrUser = async (req, res) => {
       ...collabRepos.map((r) => ({ ...r.toObject(), role: "collaborator" })),
     ];
 
-    res.status(200).json(withRole);
+    res.status(200).json({ repositories: withRole });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -234,6 +343,43 @@ export const updateRepository = async (req, res) => {
       });
     }
 
+    const history = await Commit.find({ repository: repoId }).sort({
+      createdAt: 1,
+      _id: 1,
+    });
+    const snapshots = new Map();
+    let parentSnapshot = [];
+    for (const previous of history) {
+      const previousParent = previous.parent
+        ? snapshots.get(String(previous.parent)) || []
+        : parentSnapshot;
+      const snapshot = await resolveCommitSnapshot(previous, previousParent);
+      snapshots.set(String(previous._id), snapshot);
+      parentSnapshot = snapshot;
+    }
+    const parent = history[history.length - 1] || null;
+    const removedFiles = Array.isArray(req.body.removedFiles)
+      ? req.body.removedFiles
+      : [];
+    const filePaths = req.body.filePaths || {};
+    if (
+      !filePaths ||
+      typeof filePaths !== "object" ||
+      Array.isArray(filePaths) ||
+      Object.values(filePaths).some(
+        (path) =>
+          typeof path !== "string" ||
+          !path ||
+          path.startsWith("/") ||
+          path.includes("\\") ||
+          path.split("/").some((part) => !part || part === "." || part === ".."),
+      )
+    ) {
+      return res.status(400).json({ message: "Invalid snapshot file paths" });
+    }
+    const snapshot = await extendSnapshot(parentSnapshot, fileList, removedFiles, filePaths);
+    const changes = diffCommitSnapshots(parentSnapshot, snapshot);
+
     const updatedRepo = await Repository.findByIdAndUpdate(
       repoId,
       { description, content },
@@ -247,7 +393,15 @@ export const updateRepository = async (req, res) => {
       author,
       message,
       repository: repoId,
+      parent: parent?._id || null,
+      hash: cId || null,
       files: fileList,
+      removedFiles,
+      snapshot,
+      snapshotVersion: 1,
+      fileCount: changes.length,
+      additions: changes.reduce((total, file) => total + file.additions, 0),
+      deletions: changes.reduce((total, file) => total + file.deletions, 0),
       reviewRequested: Boolean(reviewRequested),
     });
 
@@ -269,7 +423,7 @@ export const updateRepository = async (req, res) => {
 
     res.status(200).json(updatedRepo);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -289,7 +443,7 @@ export const visibilityToggle = async (req, res) => {
       message: "Repository visibility toggled successfully",
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -302,16 +456,44 @@ export const starToggle = async (req, res) => {
       return res.status(404).json({ message: "Repository not found" });
     }
 
-    // Toggle the boolean state (or initialize it to true if undefined)
-    repo.isStarred = !repo.isStarred;
-
-    const updatedRepo = await repo.save();
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    const alreadyStarred = user.starredRepositories.some((id) => sameId(id, repoId));
+    if (alreadyStarred) {
+      user.starredRepositories.pull(repoId);
+    } else {
+      user.starredRepositories.addToSet(repoId);
+    }
+    await user.save();
+    const starCount = await User.countDocuments({ starredRepositories: repo._id });
     return res.status(200).json({
-      updatedRepo,
+      updatedRepo: { ...repo.toObject(), isStarred: !alreadyStarred, starCount },
       message: "Repository star status toggled successfully",
     });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
+  }
+};
+
+export const updateRepositoryDescription = async (req, res) => {
+  const { repoId } = req.params;
+  const description = req.body?.description;
+  if (typeof description !== "string" || description.length > 500) {
+    return res.status(400).json({ message: "Description must be text under 500 characters" });
+  }
+
+  try {
+    const repository = await Repository.findByIdAndUpdate(
+      repoId,
+      { description: description.trim() },
+      { new: true, runValidators: true },
+    );
+    if (!repository) {
+      return res.status(404).json({ message: "Repository not found" });
+    }
+    return res.status(200).json({ updatedRepo: repository });
+  } catch (error) {
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -324,7 +506,7 @@ export const deleteRepository = async (req, res) => {
     }
     res.json({ message: "Repository deleted" });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -338,15 +520,140 @@ export const getRepoCommits = async (req, res) => {
       return res.status(404).json({ message: "Repository not found" });
     }
 
-    const commits = await Commit.find({ repository: repoId })
+    const storedCommits = await Commit.find({ repository: repoId })
       .sort({ createdAt: 1 }) // oldest first, matching commit order
       .populate("author", "username")
       .populate("reviewedBy", "username")
       .populate("revertOf", "message");
 
+    const snapshots = new Map();
+    let previousSnapshot = [];
+    const commits = [];
+    for (const [index, commit] of storedCommits.entries()) {
+      const parentSnapshot = commit.parent
+        ? snapshots.get(String(commit.parent)) || previousSnapshot
+        : previousSnapshot;
+      const snapshot = await resolveCommitSnapshot(commit, parentSnapshot);
+      const changes = diffCommitSnapshots(parentSnapshot, snapshot);
+      snapshots.set(String(commit._id), snapshot);
+      previousSnapshot = snapshot;
+
+      const value = commit.toObject();
+      delete value.snapshot;
+      commits.push({
+        ...value,
+        parent: commit.parent || (index > 0 ? storedCommits[index - 1]._id : null),
+        snapshotFiles: snapshot.map(({ path, content }) => ({
+          path,
+          size: Buffer.byteLength(content, "utf8"),
+        })),
+        changedFiles: changes.map(({ path, status }) => ({ path, status })),
+        fileCount: changes.length,
+        additions: changes.reduce((total, file) => total + file.additions, 0),
+        deletions: changes.reduce((total, file) => total + file.deletions, 0),
+        totalAdditions: changes.reduce((total, file) => total + file.additions, 0),
+        totalDeletions: changes.reduce((total, file) => total + file.deletions, 0),
+        isHead: index === storedCommits.length - 1,
+      });
+    }
+
     res.status(200).json({ commits });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
+  }
+};
+
+export const getCommitDiff = async (req, res) => {
+  const { repoId, commitId } = req.params;
+  try {
+    const access = await getRepoAccess(repoId, req.user);
+    if (!access) {
+      return res.status(404).json({ message: "Repository not found" });
+    }
+
+    const history = await Commit.find({ repository: repoId })
+      .sort({ createdAt: 1, _id: 1 });
+    const snapshots = new Map();
+    let previousSnapshot = [];
+    for (const commit of history) {
+      const parentSnapshot = commit.parent
+        ? snapshots.get(String(commit.parent)) || previousSnapshot
+        : previousSnapshot;
+      const snapshot = await resolveCommitSnapshot(commit, parentSnapshot);
+      snapshots.set(String(commit._id), snapshot);
+      if (String(commit._id) !== String(commitId)) {
+        previousSnapshot = snapshot;
+        continue;
+      }
+
+      const changes = diffCommitSnapshots(parentSnapshot, snapshot);
+      return res.status(200).json({
+        commitId: commit._id,
+        files: changes,
+        fileCount: changes.length,
+        additions: changes.reduce((total, file) => total + file.additions, 0),
+        deletions: changes.reduce((total, file) => total + file.deletions, 0),
+        totalAdditions: changes.reduce((total, file) => total + file.additions, 0),
+        totalDeletions: changes.reduce((total, file) => total + file.deletions, 0),
+      });
+    }
+
+    return res.status(404).json({ message: "Commit not found" });
+  } catch (error) {
+    return handleControllerError(res, error, "repoControllers");
+  }
+};
+
+export const getSnapshotFile = async (req, res) => {
+  const { repoId, commitId } = req.params;
+  const filePath = req.query.path;
+  if (
+    typeof filePath !== "string" ||
+    !filePath ||
+    filePath.startsWith("/") ||
+    filePath.includes("\\") ||
+    filePath.split("/").some((part) => !part || part === "." || part === "..")
+  ) {
+    return res.status(400).json({ message: "Invalid snapshot file path" });
+  }
+
+  try {
+    const access = await getRepoAccess(repoId, req.user);
+    if (!access) {
+      return res.status(404).json({ message: "Repository not found" });
+    }
+
+    const history = await Commit.find({ repository: repoId }).sort({
+      createdAt: 1,
+      _id: 1,
+    });
+    const snapshots = new Map();
+    let previousSnapshot = [];
+    for (const commit of history) {
+      const parentSnapshot = commit.parent
+        ? snapshots.get(String(commit.parent)) || []
+        : previousSnapshot;
+      const snapshot = await resolveCommitSnapshot(commit, parentSnapshot);
+      snapshots.set(String(commit._id), snapshot);
+      if (String(commit._id) !== String(commitId)) {
+        previousSnapshot = snapshot;
+        continue;
+      }
+
+      const file = snapshot.find(({ path }) => path === filePath);
+      if (!file) return res.status(404).json({ message: "File not found in this snapshot" });
+
+      const size = Buffer.byteLength(file.content, "utf8");
+      res.setHeader("X-File-Size", String(size));
+      if (size > 1024 * 1024) {
+        return res.status(413).json({ message: "File is too large to preview", size });
+      }
+      return res.type("text/plain").send(file.content);
+    }
+
+    return res.status(404).json({ message: "Commit not found" });
+  } catch (error) {
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -393,7 +700,7 @@ export const getRepoFile = async (req, res) => {
     });
     stream.pipe(res);
   } catch (error) {
-    if (!res.headersSent) res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -453,7 +760,7 @@ export const getUploadUrls = async (req, res) => {
     );
     res.status(200).json(results);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -496,7 +803,7 @@ export const getDownloadUrls = async (req, res) => {
     );
     res.status(200).json(results);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -536,7 +843,7 @@ export const markCommitReviewed = async (req, res) => {
       reviewedAt: commit.reviewedAt,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -563,7 +870,7 @@ export const revertCommit = async (req, res) => {
     // Load the target commit and all commits for this repo ordered oldest-first.
     const [targetCommit, allCommits] = await Promise.all([
       Commit.findOne({ _id: commitId, repository: repoId }),
-      Commit.find({ repository: repoId }).sort({ createdAt: 1 }),
+      Commit.find({ repository: repoId }).sort({ createdAt: 1, _id: 1 }),
     ]);
 
     if (!targetCommit) {
@@ -571,6 +878,20 @@ export const revertCommit = async (req, res) => {
     }
 
     const targetTime = targetCommit.createdAt.getTime();
+    const snapshots = new Map();
+    let parentSnapshot = [];
+    for (const current of allCommits) {
+      const currentParent = current.parent
+        ? snapshots.get(String(current.parent)) || parentSnapshot
+        : parentSnapshot;
+      const snapshot = await resolveCommitSnapshot(current, currentParent);
+      snapshots.set(String(current._id), snapshot);
+      parentSnapshot = snapshot;
+    }
+    const latestCommit = allCommits[allCommits.length - 1] || null;
+    const latestSnapshot = latestCommit
+      ? snapshots.get(String(latestCommit._id)) || []
+      : [];
 
     // Extract the bare file name from each S3 key in the target commit.
     // Keys look like "<repoId>/<commitDir>/<filename>".
@@ -646,14 +967,23 @@ export const revertCommit = async (req, res) => {
       author: req.user._id,
       message: `Revert "${targetCommit.message}"`,
       repository: repoId,
+      parent: latestCommit?._id || null,
       files: restoredKeys,
       removedFiles,
+      snapshot: await extendSnapshot(latestSnapshot, restoredKeys, removedFiles),
+      snapshotVersion: 1,
       revertOf: targetCommit._id,
     });
+    const snapshot = newCommit.snapshot;
+    const changes = diffCommitSnapshots(latestSnapshot, snapshot);
+    newCommit.fileCount = changes.length;
+    newCommit.additions = changes.reduce((total, file) => total + file.additions, 0);
+    newCommit.deletions = changes.reduce((total, file) => total + file.deletions, 0);
+    await newCommit.save();
 
     res.status(201).json({ commit: newCommit });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -673,7 +1003,7 @@ export const listCollaborators = async (req, res) => {
     }
     res.json({ collaborators: repo.collaborators });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -708,12 +1038,20 @@ export const addCollaborator = async (req, res) => {
       { new: true },
     ).populate("collaborators", "username");
 
+    const io = req.app.get("io");
+    if (io) {
+      io.to(`repo:${repoId}`).emit("collaboration:updated", {
+        repoId: String(repoId),
+        status: "membership-updated",
+      });
+    }
+
     res.json({
       message: `${username} added as collaborator`,
       collaborators: updated.collaborators,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };
 
@@ -746,6 +1084,10 @@ export const removeCollaborator = async (req, res) => {
     // room and force-leave any socket whose socket.user._id matches.
     const io = req.app.get("io");
     if (io) {
+      io.to(`repo:${repoId}`).emit("collaboration:updated", {
+        repoId: String(repoId),
+        status: "membership-updated",
+      });
       const channels = await Channel.find({ repo: repoId }).select("_id");
       for (const channel of channels) {
         const room = `channel:${channel._id}`;
@@ -772,6 +1114,6 @@ export const removeCollaborator = async (req, res) => {
       collaborators: updated.collaborators,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "repoControllers");
   }
 };

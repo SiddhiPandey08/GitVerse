@@ -1,20 +1,55 @@
+/* meetingTheme.css — Komorebi 4 Atmospheres × Day & Night Theme Bridge for VideoMeet */
+
 .meeting-theme {
-  --cream: #f4efe6;
-  --cream-dim: #ece4d6;
-  --ink: #2a2420;
-  --ink-soft: #574c43;
-  --rust: #c25b41;
-  --rust-dark: #9c4530;
-  --sage: #7c8a68;
-  --sage-dark: #5f6b4f;
-  --navy: #2d4356;
-  --navy-dark: #1d2c38;
-  --mustard: #d9a441;
-  --dust-blue: #93aabd;
-  --radius-sm: 10px;
-  --radius-md: 18px;
-  --radius-lg: 28px;
-  --shadow-soft: 0 10px 30px rgba(42, 36, 32, 0.12);
-  --font-display: inherit;
-  --font-body: inherit;
+  /* Tokens dynamically mapped to the root Komorebi CSS custom properties */
+  --cream: var(--bg-canvas, #faf6f0);
+  --cream-dim: var(--border-hairline, #dfd6c9);
+  --ink: var(--text-primary, #2b2623);
+  --ink-soft: var(--text-secondary, #574e49);
+  --rust: var(--accent-primary, #d9778a);
+  --rust-dark: var(--accent-primary, #d9778a);
+  --sage: var(--accent-secondary, #5e8b7e);
+  --sage-dark: var(--accent-secondary, #5e8b7e);
+  --navy: var(--bg-sidebar, #f2ece3);
+  --navy-dark: var(--bg-surface, #1f1e2e);
+  --mustard: var(--accent-warm, #c9863c);
+  --dust-blue: var(--text-muted, #857a74);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-soft: var(--shadow-pixel, 3px 3px 0px rgba(0, 0, 0, 0.2));
+
+  --font-display: 'Pixelify Sans', sans-serif;
+  --font-body: 'Inter', sans-serif;
+
+  /* Theme bridge */
+  --mt-bg: var(--bg-canvas, #faf6f0);
+  --mt-surface: var(--bg-surface, #ffffff);
+  --mt-sidebar: var(--bg-sidebar, #f2ece3);
+  --mt-border: var(--border-hairline, #dfd6c9);
+  --mt-border-pixel: var(--border-pixel, #4a403c);
+  --mt-text: var(--text-primary, #2b2623);
+  --mt-muted: var(--text-muted, #857a74);
+  --mt-accent: var(--accent-primary, #d9778a);
+  --mt-accent-fg: var(--accent-primary-fg, #ffffff);
+  --mt-success: var(--accent-secondary, #5e8b7e);
+  --mt-danger: var(--accent-danger, #f85149);
+  --mt-warm: var(--accent-warm, #c9863c);
+  --mt-shadow: var(--shadow-pixel, 3px 3px 0px rgba(7, 6, 14, 0.2));
+
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  min-height: 100vh;
+  font-family: var(--font-body);
+}
+
+.meeting-theme [data-theme="matcha"] {
+  --mt-accent: var(--accent-primary);
+}
+
+.meeting-theme button,
+.meeting-theme input,
+.meeting-theme textarea {
+  font-family: inherit;
 }

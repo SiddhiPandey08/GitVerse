@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import io from "socket.io-client";
+import { connectSocket } from "../../utils/socketManager";
 import { TextField, Button, IconButton, Badge } from "@mui/material";
 
 import styles from "./videoComponent.module.css";
@@ -8,6 +8,9 @@ import "./meetingTheme.css";
 import client from "../../api/client";
 import { useToast } from "./ToastContext";
 import InitialsAvatar from "./InitialsAvatar";
+import GitVerseLogo from "../../components/shared/GitVerseLogo";
+import PixelIcon from "../../components/shared/PixelIcons";
+import { SOCKET_URL } from "../../config/runtimeConfig";
 
 import VideocamIcon from "@mui/icons-material/Videocam";
 import VideocamOffIcon from "@mui/icons-material/VideocamOff";
@@ -27,10 +30,29 @@ import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
    CONSTANTS & MODULE-LEVEL STATE
    ═══════════════════════════════════════════════════════════════════════════ */
 
-const server_url = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const server_url = SOCKET_URL;
+
+const defaultIceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+const configuredIceServers = import.meta.env.VITE_ICE_SERVERS;
+let iceServers = defaultIceServers;
+
+if (configuredIceServers) {
+  try {
+    const parsedIceServers = JSON.parse(configuredIceServers);
+    if (!Array.isArray(parsedIceServers) || parsedIceServers.length === 0) {
+      throw new Error("expected a non-empty JSON array");
+    }
+    iceServers = parsedIceServers;
+  } catch (error) {
+    throw new Error(
+      `VITE_ICE_SERVERS must be a non-empty JSON array: ${error.message}`,
+      { cause: error },
+    );
+  }
+}
 
 const peerConfigConnection = {
-  iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+  iceServers,
 };
 
 // socketId -> RTCPeerConnection (lives outside React on purpose)
@@ -148,6 +170,124 @@ function VideoMeetComponent() {
   let [videoAvailable, setVideoAvailable] = useState(true);
   let [audioAvailable, setAudioAvailable] = useState(true);
   let [screenAvailable, setScreenAvailable] = useState(canShareScreen);
+
+  // ─── Theme & Mode (Komorebi 4 Atmospheres × Day/Night) ───────────────────
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem("komorebi_theme") || "sakura"
+  );
+  const [mode, setMode] = useState(
+    () => localStorage.getItem("komorebi_mode") || "light"
+  );
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute("data-mode", mode);
+  }, [theme, mode]);
+
+  const handleToggleMode = () => {
+    const next = mode === "light" ? "dark" : "light";
+    setMode(next);
+    document.documentElement.setAttribute("data-mode", next);
+    localStorage.setItem("komorebi_mode", next);
+    window.dispatchEvent(
+      new CustomEvent("komorebi-theme-change", { detail: { theme, mode: next } })
+    );
+  };
+
+  const handleSelectTheme = (t) => {
+    setTheme(t);
+    document.documentElement.setAttribute("data-theme", t);
+    localStorage.setItem("komorebi_theme", t);
+    window.dispatchEvent(
+      new CustomEvent("komorebi-theme-change", { detail: { theme: t, mode } })
+    );
+  };
+
+  const renderThemeBar = () => (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "8px 16px",
+        background: "var(--bg-sidebar)",
+        borderBottom: "1.5px solid var(--border-hairline)",
+        fontSize: "12px",
+        fontFamily: "JetBrains Mono, monospace",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700 }}>
+        <GitVerseLogo iconClassName="w-6 h-6" />
+        <span style={{ color: "var(--text-muted)" }}>· Meet</span>
+        <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>({url})</span>
+      </div>
+
+      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <button
+          type="button"
+          onClick={handleToggleMode}
+          style={{
+            background: "var(--bg-canvas)",
+            border: "1.5px solid var(--border-pixel)",
+            borderRadius: "3px",
+            padding: "3px 8px",
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: "pointer",
+            color: "var(--text-primary)",
+            display: "flex",
+            alignItems: "center",
+            gap: "4px",
+          }}
+        >
+          <span style={{ color: "var(--accent-warm)" }}><PixelIcon name={mode === "dark" ? "moon" : "sun"} /></span>
+          <span>{mode === "dark" ? "NIGHT" : "DAY"}</span>
+        </button>
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "4px",
+            padding: "2px",
+            background: "var(--bg-canvas)",
+            border: "1px solid var(--border-hairline)",
+            borderRadius: "3px",
+          }}
+        >
+          {[
+            { id: "sakura", label: "Sakura", dot: "#d9778a" },
+            { id: "matcha", label: "Matcha", dot: "#4a7c59" },
+            { id: "rainy", label: "Rainy", dot: "#547294" },
+            { id: "sunset", label: "Sunset", dot: "#c86d51" },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleSelectTheme(item.id)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "4px",
+                padding: "2px 6px",
+                borderRadius: "2px",
+                border: "none",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+                background: theme === item.id ? "var(--bg-surface)" : "transparent",
+                color: theme === item.id ? "var(--accent-primary)" : "var(--text-muted)",
+                boxShadow: theme === item.id ? "var(--shadow-pixel-sm)" : "none",
+              }}
+            >
+              <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: item.dot }} />
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
   let [video, setVideo] = useState([]);
   let [audio, setAudio] = useState();
   let [screen, setScreen] = useState();
@@ -503,7 +643,7 @@ function VideoMeetComponent() {
   };
 
   const connectToSocketServer = () => {
-    socketRef.current = io(server_url, {
+    socketRef.current = connectSocket(server_url, {
       auth: { token: localStorage.getItem("token") },
     });
     socketRef.current.on("signal", gotMessageFromServer);
@@ -520,7 +660,7 @@ function VideoMeetComponent() {
     });
 
     socketRef.current.on("connect", () => {
-      socketRef.current.emit("join-call", window.location.href, username);
+      socketRef.current.emit("join-call", url, username);
       socketIdRef.current = socketRef.current.id;
 
       socketRef.current.on("chat-message", addMessage);
@@ -567,7 +707,7 @@ function VideoMeetComponent() {
       tracks.forEach((track) => track.stop());
     } catch (e) {}
     socketRef.current?.disconnect();
-    window.location.href = "/dashboard";
+    navigate("/dashboard");
   };
 
   const toggleViewMode = () =>
@@ -652,15 +792,12 @@ function VideoMeetComponent() {
   // ═════════════════════════════════════════════════════════════════════════
 
   const renderLobby = () => (
-    <div className={styles.lobbyContainer}>
-      <div className={styles.lobbyCard}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100dvh" }}>
+      {renderThemeBar()}
+      <div className={styles.lobbyContainer}>
+        <div className={styles.lobbyCard}>
         <div className={styles.lobbyBrand}>
-          <img
-            style={{ width: "50%", height: "5rem" }}
-            src="/meridianLogo.png"
-            alt="Meridian"
-            className="logo"
-          />
+          <div className={styles.lobbyLogo}><GitVerseLogo /></div>
         </div>
         <p className={styles.lobbySubtitle}>Ready to join the call?</p>
 
@@ -730,7 +867,8 @@ function VideoMeetComponent() {
         </Button>
       </div>
     </div>
-  );
+  </div>
+);
 
   // ═════════════════════════════════════════════════════════════════════════
   // SECTION 9 — JSX: CHAT PANEL
@@ -745,7 +883,7 @@ function VideoMeetComponent() {
         <div className={styles.sidePanelHeader}>
           <span>Chat</span>
           <button className={styles.panelClose} onClick={toggleChat}>
-            ✕
+            <PixelIcon name="close" />
           </button>
         </div>
 
@@ -778,13 +916,13 @@ function VideoMeetComponent() {
             maxRows={4}
             sx={{
               "& .MuiOutlinedInput-root": {
-                color: "#e8eaf6",
-                background: "#0d1b3e",
-                "& fieldset": { borderColor: "#1e3a6e" },
-                "&:hover fieldset": { borderColor: "#F4B942" },
-                "&.Mui-focused fieldset": { borderColor: "#F4B942" },
+                color: "var(--text-primary)",
+                background: "var(--bg-surface)",
+                "& fieldset": { borderColor: "var(--border-hairline)" },
+                "&:hover fieldset": { borderColor: "var(--accent-primary)" },
+                "&.Mui-focused fieldset": { borderColor: "var(--accent-primary)" },
               },
-              "& .MuiInputBase-input::placeholder": { color: "#8892b0" },
+              "& .MuiInputBase-input::placeholder": { color: "var(--text-muted)" },
             }}
           />
           <p className={styles.chatHint}>Enter to send · Shift+Enter for new line</p>
@@ -945,7 +1083,7 @@ function VideoMeetComponent() {
   const renderParticipantStrip = () => (
     <div className={styles.participantStrip}>
       <div className={styles.stripHeader}>
-        <PeopleIcon style={{ fontSize: "0.9rem", color: "#5f6b4f" }} />
+        <PeopleIcon style={{ fontSize: "0.9rem", color: "var(--accent-secondary)" }} />
         <span>{videos.length + 1} in call</span>
       </div>
 
@@ -1174,10 +1312,13 @@ function VideoMeetComponent() {
   // ═════════════════════════════════════════════════════════════════════════
 
   const renderMeetingRoom = () => (
-    <div className={styles.meetVideoContainer}>
-      {chatOpen && renderChatPanel()}
-      {isGridView ? renderGridView() : renderSpotlightView()}
-      {renderControlBar()}
+    <div style={{ display: "flex", flexDirection: "column", height: "100dvh" }}>
+      {renderThemeBar()}
+      <div className={styles.meetVideoContainer} style={{ height: "calc(100dvh - 38px)" }}>
+        {chatOpen && renderChatPanel()}
+        {isGridView ? renderGridView() : renderSpotlightView()}
+        {renderControlBar()}
+      </div>
     </div>
   );
 
@@ -1186,7 +1327,7 @@ function VideoMeetComponent() {
   // ═════════════════════════════════════════════════════════════════════════
 
   return (
-    <div className="meeting-theme">
+    <div className="meeting-theme komorebi-shell">
       {askForUsername === true ? renderLobby() : renderMeetingRoom()}
     </div>
   );

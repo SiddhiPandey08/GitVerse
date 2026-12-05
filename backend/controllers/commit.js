@@ -30,24 +30,62 @@ export async function commitChanges(message, { review = false } = {}) {
       return;
     }
 
+    await fs.promises.mkdir(commitsPath, { recursive: true });
+    const existingCommits = [];
+    for (const id of await fs.promises.readdir(commitsPath)) {
+      const commitPath = path.join(commitsPath, id);
+      const metaPath = path.join(commitPath, "commit.json");
+      if (!fs.existsSync(metaPath)) continue;
+      try {
+        const meta = JSON.parse(await fs.promises.readFile(metaPath, "utf-8"));
+        existingCommits.push({ id, commitPath, meta });
+      } catch {
+        throw new Error(`Could not read commit metadata in ${id}`);
+      }
+    }
+    existingCommits.sort(
+      (a, b) =>
+        new Date(a.meta.timestamp) - new Date(b.meta.timestamp) ||
+        a.id.localeCompare(b.id),
+    );
+
+    const snapshot = new Map();
+    for (const existing of existingCommits) {
+      if (existing.meta.snapshotVersion === 1) snapshot.clear();
+      const entries = await fs.promises.readdir(existing.commitPath, {
+        withFileTypes: true,
+      });
+      for (const entry of entries) {
+        if (entry.isFile() && entry.name !== "commit.json") {
+          snapshot.set(entry.name, path.join(existing.commitPath, entry.name));
+        }
+      }
+      for (const removedFile of existing.meta.removedFiles || []) {
+        snapshot.delete(removedFile);
+      }
+    }
+
     const commitHashID = uuidv4();
     commitDir = path.join(commitsPath, commitHashID);
     await fs.promises.mkdir(commitDir, { recursive: true });
 
+    for (const [file, source] of snapshot) {
+      await fs.promises.copyFile(source, path.join(commitDir, file));
+    }
     for (const file of files) {
-      await fs.promises.copyFile(
-        path.join(stagingPath, file),
-        path.join(commitDir, file),
-      );
+      await fs.promises.copyFile(path.join(stagingPath, file), path.join(commitDir, file));
     }
 
-    // Persist commit metadata including the review flag so push.js can
-    // forward it to the server without re-parsing args.
+    // Each local commit directory is a complete snapshot; changedFiles keeps
+    // uploads incremental when the commit is pushed.
     await fs.promises.writeFile(
       path.join(commitDir, "commit.json"),
       JSON.stringify({
         message,
         timestamp: new Date().toISOString(),
+        parent: existingCommits[existingCommits.length - 1]?.id || null,
+        snapshotVersion: 1,
+        changedFiles: files,
         reviewRequested: Boolean(review),
       }),
     );

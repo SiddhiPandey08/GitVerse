@@ -14,9 +14,21 @@ const ChatMessageSchema = new Schema(
     },
     text: {
       type: String,
-      required: true,
+      required: function () {
+        return this.type !== "meeting";
+      },
       trim: true,
       maxlength: 2000,
+      default: "",
+    },
+    type: {
+      type: String,
+      enum: ["user", "meeting"],
+      default: "user",
+    },
+    metadata: {
+      type: Schema.Types.Mixed,
+      default: null,
     },
     replyTo: {
       type: Schema.Types.ObjectId,

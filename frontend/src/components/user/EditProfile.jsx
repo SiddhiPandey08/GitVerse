@@ -13,6 +13,7 @@ import {
   Alert,
 } from "@mui/material";
 import { useAuth } from "../../authContext";
+import LoadingState from "../common/LoadingState";
 
 export default function EditProfile() {
   const navigate = useNavigate();
@@ -41,7 +42,10 @@ export default function EditProfile() {
         setLocation(data.location || "");
         setWebsite(data.website || "");
       } catch (err) {
-        console.error("Error fetching profile:", err);
+        setMessage({
+          type: "error",
+          text: err.response?.data?.message || "Could not load profile details.",
+        });
         // Fallback to auth context if available
         if (currUser) {
           setUsername(currUser.username || "");
@@ -98,7 +102,8 @@ export default function EditProfile() {
 
   return (
     <Box
-      sx={{ minHeight: "100vh", backgroundColor: "#0d1117", color: "#f0f6fc" }}
+      className="komorebi-shell"
+      sx={{ minHeight: "100vh", backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}
     >
       <Navbar />
 
@@ -113,11 +118,11 @@ export default function EditProfile() {
         <Typography variant="h5" sx={{ fontWeight: 600, mb: 1 }}>
           Public profile
         </Typography>
-        <Typography sx={{ color: "#8b949e", fontSize: "14px", mb: 3 }}>
+        <Typography sx={{ color: "var(--text-muted)", fontSize: "14px", mb: 3 }}>
           Manage how your details appear to other users on GitVerse.
         </Typography>
 
-        <Divider sx={{ borderColor: "#30363d", mb: 4 }} />
+        <Divider sx={{ borderColor: "var(--border-hairline)", mb: 4 }} />
 
         {message.text && (
           <Alert severity={message.type} sx={{ mb: 3 }}>
@@ -126,18 +131,17 @@ export default function EditProfile() {
         )}
 
         {loading ? (
-          <Typography sx={{ color: "#8b949e" }}>
-            Loading profile details...
-          </Typography>
+          <LoadingState message="Loading profile details..." />
         ) : (
           <Paper
+            className="komorebi-card"
             elevation={0}
             component="form"
             onSubmit={handleSubmit}
             sx={{
               p: 4,
-              backgroundColor: "#161b22",
-              border: "1px solid #30363d",
+              backgroundColor: "var(--bg-sidebar)",
+              border: "1px solid var(--border-hairline)",
               borderRadius: "6px",
             }}
           >
@@ -147,11 +151,11 @@ export default function EditProfile() {
                 sx={{
                   width: 80,
                   height: 80,
-                  backgroundColor: "#21262d",
-                  border: "1px solid #30363d",
+                  backgroundColor: "var(--bg-subtle)",
+                  border: "1px solid var(--border-hairline)",
                   fontSize: "32px",
                   fontWeight: 600,
-                  color: "#f0f6fc",
+                  color: "var(--text-primary)",
                 }}
               >
                 {userInitial}
@@ -160,7 +164,7 @@ export default function EditProfile() {
                 <Typography sx={{ fontWeight: 600, fontSize: "18px" }}>
                   {username || "User"}
                 </Typography>
-                <Typography sx={{ color: "#8b949e", fontSize: "13px" }}>
+                <Typography sx={{ color: "var(--text-muted)", fontSize: "13px" }}>
                   Your profile picture is generated from your username.
                 </Typography>
               </Box>
@@ -168,6 +172,7 @@ export default function EditProfile() {
 
             {/* Inputs */}
             <TextField
+              className="komorebi-input"
               fullWidth
               label="Username"
               variant="outlined"
@@ -176,16 +181,17 @@ export default function EditProfile() {
               sx={{
                 mb: 3,
                 "& .MuiOutlinedInput-root": {
-                  color: "#f0f6fc",
-                  "& fieldset": { borderColor: "#30363d" },
-                  "&:hover fieldset": { borderColor: "#8b949e" },
-                  "&.Mui-focused fieldset": { borderColor: "#58a6ff" },
+                  color: "var(--text-primary)",
+                  "& fieldset": { borderColor: "var(--border-hairline)" },
+                  "&:hover fieldset": { borderColor: "var(--text-muted)" },
+                  "&.Mui-focused fieldset": { borderColor: "var(--accent-primary)" },
                 },
-                "& .MuiInputLabel-root": { color: "#8b949e" },
+                "& .MuiInputLabel-root": { color: "var(--text-muted)" },
               }}
             />
 
             <TextField
+              className="komorebi-input"
               fullWidth
               label="Email"
               type="email"
@@ -195,16 +201,17 @@ export default function EditProfile() {
               sx={{
                 mb: 3,
                 "& .MuiOutlinedInput-root": {
-                  color: "#f0f6fc",
-                  "& fieldset": { borderColor: "#30363d" },
-                  "&:hover fieldset": { borderColor: "#8b949e" },
-                  "&.Mui-focused fieldset": { borderColor: "#58a6ff" },
+                  color: "var(--text-primary)",
+                  "& fieldset": { borderColor: "var(--border-hairline)" },
+                  "&:hover fieldset": { borderColor: "var(--text-muted)" },
+                  "&.Mui-focused fieldset": { borderColor: "var(--accent-primary)" },
                 },
-                "& .MuiInputLabel-root": { color: "#8b949e" },
+                "& .MuiInputLabel-root": { color: "var(--text-muted)" },
               }}
             />
 
             <TextField
+              className="komorebi-input"
               fullWidth
               multiline
               rows={3}
@@ -216,16 +223,17 @@ export default function EditProfile() {
               sx={{
                 mb: 3,
                 "& .MuiOutlinedInput-root": {
-                  color: "#f0f6fc",
-                  "& fieldset": { borderColor: "#30363d" },
-                  "&:hover fieldset": { borderColor: "#8b949e" },
-                  "&.Mui-focused fieldset": { borderColor: "#58a6ff" },
+                  color: "var(--text-primary)",
+                  "& fieldset": { borderColor: "var(--border-hairline)" },
+                  "&:hover fieldset": { borderColor: "var(--text-muted)" },
+                  "&.Mui-focused fieldset": { borderColor: "var(--accent-primary)" },
                 },
-                "& .MuiInputLabel-root": { color: "#8b949e" },
+                "& .MuiInputLabel-root": { color: "var(--text-muted)" },
               }}
             />
 
             <TextField
+              className="komorebi-input"
               fullWidth
               label="Location"
               placeholder="e.g. San Francisco, CA"
@@ -235,16 +243,17 @@ export default function EditProfile() {
               sx={{
                 mb: 3,
                 "& .MuiOutlinedInput-root": {
-                  color: "#f0f6fc",
-                  "& fieldset": { borderColor: "#30363d" },
-                  "&:hover fieldset": { borderColor: "#8b949e" },
-                  "&.Mui-focused fieldset": { borderColor: "#58a6ff" },
+                  color: "var(--text-primary)",
+                  "& fieldset": { borderColor: "var(--border-hairline)" },
+                  "&:hover fieldset": { borderColor: "var(--text-muted)" },
+                  "&.Mui-focused fieldset": { borderColor: "var(--accent-primary)" },
                 },
-                "& .MuiInputLabel-root": { color: "#8b949e" },
+                "& .MuiInputLabel-root": { color: "var(--text-muted)" },
               }}
             />
 
             <TextField
+              className="komorebi-input"
               fullWidth
               label="Website"
               placeholder="https://yourportfolio.com"
@@ -254,38 +263,40 @@ export default function EditProfile() {
               sx={{
                 mb: 4,
                 "& .MuiOutlinedInput-root": {
-                  color: "#f0f6fc",
-                  "& fieldset": { borderColor: "#30363d" },
-                  "&:hover fieldset": { borderColor: "#8b949e" },
-                  "&.Mui-focused fieldset": { borderColor: "#58a6ff" },
+                  color: "var(--text-primary)",
+                  "& fieldset": { borderColor: "var(--border-hairline)" },
+                  "&:hover fieldset": { borderColor: "var(--text-muted)" },
+                  "&.Mui-focused fieldset": { borderColor: "var(--accent-primary)" },
                 },
-                "& .MuiInputLabel-root": { color: "#8b949e" },
+                "& .MuiInputLabel-root": { color: "var(--text-muted)" },
               }}
             />
 
             {/* Action Buttons */}
             <Box sx={{ display: "flex", gap: 2 }}>
               <Button
+                className="btn-primary"
                 type="submit"
                 variant="contained"
                 disabled={saving}
                 sx={{
-                  backgroundColor: "#238636",
-                  color: "#ffffff",
+                  backgroundColor: "var(--btn-primary)",
+                  color: "var(--btn-primary-fg)",
                   textTransform: "none",
                   fontWeight: 600,
                   px: 3,
-                  "&:hover": { backgroundColor: "#2ea043" },
+                  "&:hover": { backgroundColor: "var(--btn-primary)" },
                 }}
               >
                 {saving ? "Updating..." : "Update profile"}
               </Button>
               <Button
+                className="btn"
                 onClick={() => navigate("/profile")}
                 sx={{
-                  color: "#8b949e",
+                  color: "var(--text-muted)",
                   textTransform: "none",
-                  "&:hover": { color: "#f0f6fc" },
+                  "&:hover": { color: "var(--text-primary)" },
                 }}
               >
                 Cancel

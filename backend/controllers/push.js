@@ -103,11 +103,14 @@ export async function pushChanges() {
         continue;
       }
 
-      // Collect the staged files for this commit (everything except commit.json).
+      // New commits store full local snapshots, but only changed files are
+      // uploaded and registered so pull/revert keep their delta semantics.
       const allFiles = await fs.promises.readdir(commitPath);
-      const fileNames = allFiles.filter((f) => f !== "commit.json");
+      const fileNames = Array.isArray(meta.changedFiles)
+        ? meta.changedFiles
+        : allFiles.filter((f) => f !== "commit.json");
 
-      if (fileNames.length === 0) {
+      if (fileNames.length === 0 && !(meta.removedFiles || []).length) {
         // Empty commit (only metadata) — skip uploading but still register it.
         await registerCommit(apiUrl, repoId, commitDir, [], meta, authHeaders);
         meta.pushed = true;
@@ -117,17 +120,19 @@ export async function pushChanges() {
       }
 
       // 3. Request signed PUT URLs for all files in one round-trip.
-      let urlEntries;
-      try {
-        const { data: urlData } = await axios.post(
-          `${apiUrl}/repositories/${repoId}/upload-urls`,
-          { commitId: commitDir, files: fileNames },
-          authHeaders,
-        );
-        urlEntries = urlData; // [{name, key, url}]
-      } catch (err) {
-        handleApiError(err, `Getting upload URLs for commit ${commitDir}`);
-        return; // abort the whole push on auth/permission errors
+      let urlEntries = [];
+      if (fileNames.length > 0) {
+        try {
+          const { data: urlData } = await axios.post(
+            `${apiUrl}/repositories/${repoId}/upload-urls`,
+            { commitId: commitDir, files: fileNames },
+            authHeaders,
+          );
+          urlEntries = urlData; // [{name, key, url}]
+        } catch (err) {
+          handleApiError(err, `Getting upload URLs for commit ${commitDir}`);
+          return; // abort the whole push on auth/permission errors
+        }
       }
 
       // Build a lookup so we can match name -> {key, url} quickly.
@@ -202,6 +207,7 @@ async function registerCommit(apiUrl, repoId, commitDir, keys, meta, authHeaders
       commit: { id: commitDir },
       message: meta.message,
       files: keys,
+      removedFiles: meta.removedFiles || [],
       reviewRequested: Boolean(meta.reviewRequested),
     },
     authHeaders,

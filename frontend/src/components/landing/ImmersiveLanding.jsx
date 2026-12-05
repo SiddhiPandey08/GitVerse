@@ -618,7 +618,7 @@ export default function ImmersiveLanding() {
 
         <header className="gv-bar">
           <span className="gv-bar__brand">GitVerse</span>
-          <a className="gv-bar__link" href="/login">
+          <a className="gv-bar__link" href="/auth">
             Sign in
           </a>
         </header>
@@ -1022,7 +1022,7 @@ export default function ImmersiveLanding() {
                 <a className="gv-button" href="/signup">
                   Create an account
                 </a>
-                <a className="gv-link" href="/explore">
+                <a className="gv-link" href="/dashboard">
                   Browse public repositories
                 </a>
               </div>

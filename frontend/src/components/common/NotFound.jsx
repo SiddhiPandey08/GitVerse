@@ -6,10 +6,11 @@ export default function NotFound() {
 
   return (
     <Box
+      className="komorebi-shell"
       sx={{
         minHeight: "100vh",
-        backgroundColor: "#0d1117",
-        color: "#f0f6fc",
+        backgroundColor: "var(--bg-canvas)",
+        color: "var(--text-primary)",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -20,27 +21,29 @@ export default function NotFound() {
     >
       <Typography
         variant="h1"
-        sx={{ fontSize: "96px", fontWeight: 700, color: "#8b949e" }}
+        className="font-pixel"
+        sx={{ fontSize: "96px", fontWeight: 700, color: "var(--text-secondary)" }}
       >
         404
       </Typography>
       <Typography variant="h5" sx={{ mb: 2, fontWeight: 600 }}>
         This is not the web page you are looking for.
       </Typography>
-      <Typography sx={{ color: "#8b949e", mb: 4, maxWidth: "480px" }}>
+      <Typography sx={{ color: "var(--text-muted)", mb: 4, maxWidth: "480px" }}>
         The requested URL was not found on this server. Check your link or head
         back home.
       </Typography>
       <Button
+        className="btn-primary"
         variant="contained"
         onClick={() => navigate("/dashboard")}
         sx={{
-          backgroundColor: "#238636",
-          color: "white",
+          backgroundColor: "var(--btn-primary)",
+          color: "var(--btn-primary-fg)",
           textTransform: "none",
           fontWeight: 600,
           px: 3,
-          "&:hover": { backgroundColor: "#2ea043" },
+          "&:hover": { backgroundColor: "var(--btn-primary)" },
         }}
       >
         Go to Dashboard

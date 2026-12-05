@@ -20,9 +20,37 @@ const commitSchema = new mongoose.Schema(
       ref: "Repository",
       required: true,
     },
+    parent: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Commit",
+      default: null,
+    },
+    hash: {
+      type: String,
+      default: null,
+    },
     files: {
       type: [String], // MinIO/S3 object keys for this commit's files
       default: [],
+    },
+    snapshot: {
+      type: [{ _id: false, path: { type: String, required: true }, content: { type: String, required: true } }],
+    },
+    snapshotVersion: {
+      type: Number,
+      default: undefined,
+    },
+    fileCount: {
+      type: Number,
+      default: undefined,
+    },
+    additions: {
+      type: Number,
+      default: undefined,
+    },
+    deletions: {
+      type: Number,
+      default: undefined,
     },
 
     // ── Review flag ──────────────────────────────────────────────────────

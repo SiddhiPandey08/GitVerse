@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Link } from "react-router-dom";
 import {
@@ -7,61 +7,80 @@ import {
   Box,
   Button,
   IconButton,
-  Avatar,
-  Menu,
-  MenuItem,
   Drawer,
   List,
   ListItemButton,
   ListItemText,
   Typography,
+  TextField,
   useMediaQuery,
 } from "@mui/material";
-import {
-  MenuIcon,
-  AddIcon,
-} from "../common/icons";
+import { MenuIcon } from "../common/icons";
 import { useTheme } from "@mui/material/styles";
-import { useAuth } from "../../authContext";
+import { getAllUsers } from "../../api/users";
+import { getAllRepositories } from "../../api/repositories";
+import UserMenu from "../common/UserMenu";
+import GitVerseLogo from "../shared/GitVerseLogo";
+import PixelIcon from "../shared/PixelIcons";
+
+function _inlineAvatar(username, size) {
+  const hue = [...String(username || 'x')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
+  return (
+    <div style={{ width: size, height: size, borderRadius: '50%', background: `hsl(${hue} 45% 45%)`, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.max(10, size * 0.42), fontWeight: 700, flexShrink: 0 }}>
+      {(username || '?')[0].toUpperCase()}
+    </div>
+  );
+}
 
 export default function Navbar() {
   const theme = useTheme();
   const navigate = useNavigate();
-  const { currUser, logout } = useAuth();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
-  const [anchorEl, setAnchorEl] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [users, setUsers] = useState([]);
+  const [repositories, setRepositories] = useState([]);
 
-  // Top navigation links
+  useEffect(() => {
+    Promise.all([getAllUsers(), getAllRepositories()])
+      .then(([userResponse, repoResponse]) => {
+        setUsers(userResponse.data || []);
+        setRepositories(repoResponse.data.repositories || []);
+      })
+      .catch(() => {
+        setUsers([]);
+        setRepositories([]);
+      });
+  }, []);
+
+  const searchResults = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return { users: [], repositories: [] };
+    return {
+      users: users
+        .filter((user) => user.username?.toLowerCase().includes(query))
+        .slice(0, 5),
+      repositories: repositories
+        .filter((repo) => repo.name?.toLowerCase().includes(query))
+        .slice(0, 5),
+    };
+  }, [repositories, search, users]);
+
   const navLinks = [
     { label: "Dashboard", path: "/" },
     { label: "Repositories", path: "/dashboard" },
     { label: "Starred", path: "/starredRepo" },
   ];
 
-  const handleLogout = () => {
-    setAnchorEl(null);
-    if (logout) {
-      logout();
-    } else {
-      localStorage.removeItem("userId");
-      localStorage.removeItem("token");
-      navigate("/auth");
-    }
-  };
-
-  const userInitial = currUser?.username
-    ? currUser.username.charAt(0).toUpperCase()
-    : "S";
-
   return (
     <AppBar
       position="sticky"
       elevation={0}
       sx={{
-        backgroundColor: "#161b22",
-        borderBottom: "1px solid #30363d",
+        backgroundColor: "var(--bg-sidebar)",
+        borderBottom: "1.5px solid var(--border-hairline)",
+        boxShadow: "none",
       }}
     >
       <Toolbar sx={{ gap: 2, minHeight: "64px" }}>
@@ -72,7 +91,7 @@ export default function Navbar() {
             aria-label="Open navigation menu"
             aria-expanded={drawerOpen}
             aria-haspopup="true"
-            sx={{ color: "#f0f6fc" }}
+            sx={{ color: "var(--text-primary)" }}
           >
             <MenuIcon />
           </IconButton>
@@ -88,22 +107,16 @@ export default function Navbar() {
             alignItems: "center",
             gap: 1,
             cursor: "pointer",
+            textDecoration: "none",
           }}
         >
-          <svg
-            height="32"
-            viewBox="0 0 16 16"
-            width="32"
-            fill="#f0f6fc"
-            style={{ display: "block" }}
-          >
-            <path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"></path>
-          </svg>
+          <GitVerseLogo iconClassName="w-8 h-8" showName={false} />
           <Typography
             sx={{
+              fontFamily: "var(--font-display)",
               fontWeight: 700,
               fontSize: "18px",
-              color: "#f0f6fc",
+              color: "var(--text-primary)",
               letterSpacing: "-0.5px",
             }}
           >
@@ -119,14 +132,14 @@ export default function Navbar() {
                 key={item.label}
                 onClick={() => navigate(item.path)}
                 sx={{
-                  color: "#c9d1d9",
+                  color: "var(--text-secondary)",
                   textTransform: "none",
                   fontSize: "14px",
                   fontWeight: 500,
                   px: 1.5,
                   "&:hover": {
-                    color: "#f0f6fc",
-                    backgroundColor: "rgba(177,186,196,0.12)",
+                    color: "var(--text-primary)",
+                    backgroundColor: "var(--bg-subtle)",
                   },
                 }}
               >
@@ -136,95 +149,100 @@ export default function Navbar() {
           </Box>
         )}
 
-        <Box sx={{ flexGrow: 1 }} />
-
-        {/* New Repo Button (Redirects to /createRepo) */}
-        {!isMobile && (
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => navigate("/create-new-repo")}
+        <Box sx={{ position: "relative", width: { xs: 120, sm: 220, md: 280 } }}>
+          <TextField
+            size="small"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search users or repositories"
+            slotProps={{
+              htmlInput: { "aria-label": "Search users or repositories" },
+            }}
             sx={{
-              backgroundColor: "#238636",
-              color: "#ffffff",
-              fontWeight: 600,
-              fontSize: "13px",
-              textTransform: "none",
-              boxShadow: "none",
-              px: 1.5,
-              py: 0.5,
-              borderRadius: "6px",
-              "&:hover": {
-                backgroundColor: "#2ea043",
-                boxShadow: "none",
+              width: "100%",
+              "& .MuiOutlinedInput-root": {
+                backgroundColor: "var(--bg-canvas)",
+                color: "var(--text-primary)",
+                fontSize: "13px",
+                "& fieldset": { borderColor: "var(--border-hairline)" },
+                "&:hover fieldset": { borderColor: "var(--accent-primary)" },
+                "&.Mui-focused fieldset": { borderColor: "var(--accent-primary)" },
+              },
+              "& .MuiInputBase-input::placeholder": {
+                color: "var(--text-muted)",
+                opacity: 1,
               },
             }}
+          />
+          {search &&
+          (searchResults.users.length || searchResults.repositories.length) ? (
+            <Box
+              sx={{
+                position: "absolute",
+                top: "calc(100% + 6px)",
+                left: 0,
+                right: 0,
+                zIndex: 20,
+                bgcolor: "var(--bg-surface)",
+                border: "1.5px solid var(--border-hairline)",
+                borderRadius: "3px",
+                boxShadow: "var(--shadow-pixel-sm)",
+                p: 1,
+              }}
+            >
+              {searchResults.users.map((user) => (
+                <Button
+                  key={user._id}
+                  fullWidth
+                  onClick={() => {
+                    setSearch("");
+                    navigate(`/users/${user._id}`);
+                  }}
+                  sx={{
+                    justifyContent: "flex-start",
+                    gap: 1,
+                    color: "var(--text-primary)",
+                    "&:hover": { backgroundColor: "var(--bg-subtle)" },
+                  }}
+                >
+                  {_inlineAvatar(user.username, 24)}
+                  {user.username}
+                </Button>
+              ))}
+              {searchResults.repositories.map((repo) => (
+                <Button
+                  key={repo._id}
+                  fullWidth
+                  onClick={() => {
+                    setSearch("");
+                    navigate(`/repositories/${repo._id}`);
+                  }}
+                  sx={{
+                    justifyContent: "flex-start",
+                    color: "var(--text-primary)",
+                    "&:hover": { backgroundColor: "var(--bg-subtle)" },
+                  }}
+                >
+                  {repo.name}
+                </Button>
+              ))}
+            </Box>
+          ) : null}
+        </Box>
+        <Box sx={{ flexGrow: 1 }} />
+
+        {/* New Repo Button */}
+        {!isMobile && (
+          <button
+            type="button"
+            className="btn-neutral-soft"
+            onClick={() => navigate("/create-new-repo")}
           >
-            New
-          </Button>
+            <PixelIcon name="plus" size={14} /> New
+          </button>
         )}
 
-        {/* Profile Menu Avatar */}
-        <IconButton
-          onClick={(e) => setAnchorEl(e.currentTarget)}
-          aria-label="Open profile menu"
-          aria-expanded={Boolean(anchorEl)}
-          aria-haspopup="true"
-          sx={{ p: 0.5 }}
-        >
-          <Avatar
-            sx={{
-              width: 32,
-              height: 32,
-              backgroundColor: "#21262d",
-              border: "1px solid #30363d",
-              fontSize: "14px",
-              color: "#f0f6fc",
-              fontWeight: 600,
-            }}
-          >
-            {userInitial}
-          </Avatar>
-        </IconButton>
-
-        <Menu
-          anchorEl={anchorEl}
-          open={Boolean(anchorEl)}
-          onClose={() => setAnchorEl(null)}
-          PaperProps={{
-            sx: {
-              backgroundColor: "#161b22",
-              border: "1px solid #30363d",
-              color: "#f0f6fc",
-              minWidth: "160px",
-              mt: 1,
-            },
-          }}
-        >
-          <MenuItem
-            onClick={() => {
-              setAnchorEl(null);
-              navigate("/profile");
-            }}
-            sx={{
-              fontSize: "14px",
-              "&:hover": { backgroundColor: "#21262d" },
-            }}
-          >
-            Your profile
-          </MenuItem>
-
-          <MenuItem
-            onClick={handleLogout}
-            sx={{
-              fontSize: "14px",
-              color: "#f85149",
-              "&:hover": { backgroundColor: "#21262d" },
-            }}
-          >
-            Sign out
-          </MenuItem>
-        </Menu>
+        <UserMenu />
       </Toolbar>
 
       {/* Mobile Drawer */}
@@ -233,7 +251,11 @@ export default function Navbar() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         PaperProps={{
-          sx: { backgroundColor: "#161b22", width: 240, color: "#f0f6fc" },
+          sx: {
+            backgroundColor: "var(--bg-sidebar)",
+            width: 240,
+            color: "var(--text-primary)",
+          },
         }}
       >
         <List sx={{ mt: 2 }}>
@@ -244,8 +266,17 @@ export default function Navbar() {
                 setDrawerOpen(false);
                 navigate(item.path);
               }}
+              sx={{
+                "&:hover": { backgroundColor: "var(--bg-subtle)" },
+              }}
             >
-              <ListItemText primary={item.label} />
+              <ListItemText
+                primary={item.label}
+                primaryTypographyProps={{
+                  color: "var(--text-primary)",
+                  fontSize: "14px",
+                }}
+              />
             </ListItemButton>
           ))}
         </List>

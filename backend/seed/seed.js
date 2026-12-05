@@ -15,16 +15,23 @@
 //     repositories, followedUsers, starredRepositories (you use the raw driver for users).
 //     If userControllers.js calls client.db("someName"), set USERS_DB_NAME=someName.
 //  3. Repository: name, description, content (String), visibility (Boolean), owner, issues.
-//     Issue: title, description, status ("open"/"closed"), repository.
+//     Issue: title, description, status ("open"/"closed"/"pending"/"approved"/"rejected"), repository.
 //     Commit: author, message, repository, files, createdAt (from your notes).
 //  4. Commit.author holds the user's _id. If you store the username instead, edit authorField().
 
 import fs from "fs";
 import { fileURLToPath } from "url";
+import dotenv from "dotenv";
 import mongoose from "mongoose";
 import Repository from "../models/repoModel.js";
 import Issue from "../models/issueModel.js";
 import Commit from "../models/commitModel.js";
+import Channel from "../models/channelModel.js";
+import ChatMessage from "../models/chatMessageModel.js";
+import Meeting from "../models/meetingModel.js";
+import { diffCommitSnapshots } from "../utils/commitDiff.js";
+
+dotenv.config({ quiet: true });
 
 const { ObjectId } = mongoose.Types;
 const MANIFEST = fileURLToPath(new URL("./.seeded.json", import.meta.url));
@@ -35,6 +42,50 @@ if (process.env.NODE_ENV === "production") {
   console.error("Refusing to seed with NODE_ENV=production");
   process.exit(1);
 }
+
+if (process.env.SEED_CONFIRM !== "yes") {
+  console.error("Refusing to seed without SEED_CONFIRM=yes");
+  process.exit(1);
+}
+
+const mongoUri = process.env.MONGODB_URI;
+if (!mongoUri) {
+  console.error("Refusing to seed without MONGODB_URI");
+  process.exit(1);
+}
+
+const mongoHosts = (() => {
+  const authority = mongoUri.match(/^mongodb(?:\+srv)?:\/\/([^/?#]+)/i)?.[1];
+  if (!authority) return [];
+
+  return authority
+    .slice(authority.lastIndexOf("@") + 1)
+    .split(",")
+    .map((entry) => {
+      const host = entry.trim();
+      return host.startsWith("[")
+        ? host.slice(1, host.indexOf("]")).toLowerCase()
+        : host.split(":")[0].toLowerCase();
+    })
+    .filter(Boolean);
+})();
+
+if (mongoHosts.length === 0) {
+  console.error("Refusing to seed: could not determine the MongoDB target host");
+  process.exit(1);
+}
+
+const isLocalMongo = mongoHosts.every((host) =>
+  ["localhost", "127.0.0.1", "::1"].includes(host),
+);
+if (!isLocalMongo && process.env.SEED_ALLOW_REMOTE !== "yes") {
+  console.error(
+    "Refusing to seed a remote MongoDB host without SEED_ALLOW_REMOTE=yes",
+  );
+  process.exit(1);
+}
+
+console.log(`Seed target MongoDB host: ${mongoHosts.join(", ")}`);
 
 /* ------------------------------ seed content ------------------------------ */
 
@@ -191,7 +242,8 @@ const REPOS = [
   {
     name: "dsa-java",
     owner: "you",
-    desc: "Data structures and algorithms in Java",
+    desc: "Java implementations of data structures, graph traversal, and shortest-path algorithms.",
+    language: "Java",
     steps: [
       [
         40,
@@ -506,7 +558,12 @@ const args = process.argv.slice(2);
 const asEmail = args.find((a) => a.startsWith("--as="))?.split("=")[1];
 const onlyReset = args.includes("--reset");
 
-await mongoose.connect(process.env.MONGODB_URI);
+const mongoDbUri = process.env.MONGODB_URI;
+if (!mongoDbUri) {
+  throw new Error("MONGODB_URI is not set in backend/.env");
+}
+
+await mongoose.connect(mongoDbUri);
 const usersDb = process.env.USERS_DB_NAME
   ? mongoose.connection.useDb(process.env.USERS_DB_NAME).db
   : mongoose.connection.db;
@@ -529,6 +586,17 @@ async function reset() {
   repoIds.push(...owned.map((r) => r._id));
 
   for (const id of repoIds) await s3.purge(`${id}/`);
+  const seededMeetings = await Meeting.find({ repoId: { $in: repoIds } }).select(
+    "messageId",
+  );
+  await ChatMessage.deleteMany({
+    $or: [
+      { channel: { $in: await Channel.find({ repo: { $in: repoIds } }).distinct("_id") } },
+      { _id: { $in: seededMeetings.map((meeting) => meeting.messageId).filter(Boolean) } },
+    ],
+  });
+  await Channel.deleteMany({ repo: { $in: repoIds } });
+  await Meeting.deleteMany({ repoId: { $in: repoIds } });
   await Commit.deleteMany({ repository: { $in: repoIds } });
   await Issue.deleteMany({ repository: { $in: repoIds } });
   await Repository.deleteMany({ _id: { $in: repoIds } });
@@ -595,6 +663,7 @@ async function seed() {
           description: `Steps to reproduce and expected behaviour for: ${title}.`,
           status,
           repository: repoId,
+          author: owner._id,
           createdAt: at,
           updatedAt: at,
         };
@@ -606,9 +675,12 @@ async function seed() {
           _id: repoId,
           name: r.name,
           description: r.desc,
+          language: r.language,
           content: "",
-          visibility: true,
+          visibility: r.name !== "meridian",
           owner: owner._id,
+          collaborators:
+            r.name === "meridian" ? [users.maya._id] : [],
           issues: issues.map((i) => i._id),
           createdAt,
           updatedAt: createdAt,
@@ -621,6 +693,7 @@ async function seed() {
     // Each commit is a snapshot, the same shape `gitv push` produces
     const state = {};
     const commits = [];
+    let parent = null;
     for (const [d, message, files] of r.steps) {
       Object.assign(state, files);
       const _id = new ObjectId();
@@ -632,15 +705,29 @@ async function seed() {
         keys.push(key);
         fileCount++;
       }
+      const snapshot = Object.entries(state).map(([path, content]) => ({
+        path,
+        content,
+      }));
+      const parentSnapshot = commits.at(-1)?.snapshot || [];
+      const changes = diffCommitSnapshots(parentSnapshot, snapshot);
       commits.push({
         _id,
+        hash: String(_id),
         author: authorField(owner),
         message,
         repository: repoId,
+        parent,
         files: keys,
+        snapshot,
+        snapshotVersion: 1,
+        fileCount: changes.length,
+        additions: changes.reduce((total, file) => total + file.additions, 0),
+        deletions: changes.reduce((total, file) => total + file.deletions, 0),
         createdAt: at,
         updatedAt: at,
       });
+      parent = _id;
     }
     await Commit.create(commits, { timestamps: false });
     commitCount += commits.length;
@@ -648,6 +735,113 @@ async function seed() {
       { _id: owner._id },
       { $addToSet: { repositories: repoId } },
     );
+  }
+
+  const requestRepoId = repoIds["notemind"];
+  const requests = [
+    ["pending", users.maya._id],
+    ["approved", users.arjun._id],
+    ["rejected", users.kabir._id],
+  ].map(([status, author], index) => ({
+    _id: new ObjectId(),
+    title: `Request collaboration: ${status}`,
+    description: `Seeded ${status} collaboration request.`,
+    status,
+    repository: requestRepoId,
+    author,
+    requestCollaboration: true,
+    createdAt: daysAgo(index + 1),
+    updatedAt: daysAgo(index + 1),
+  }));
+  await Issue.insertMany(requests);
+  await Repository.findByIdAndUpdate(requestRepoId, {
+    $push: { issues: { $each: requests.map((request) => request._id) } },
+  });
+  await Repository.findByIdAndUpdate(requestRepoId, {
+    $addToSet: { collaborators: users.arjun._id },
+  });
+
+  const channelNames = ["general", "collab-requests", "meetings"];
+  for (const repoId of Object.values(repoIds)) {
+    await Channel.insertMany(
+      channelNames.map((name) => ({
+        repo: repoId,
+        name,
+        createdBy: users.you._id,
+      })),
+    );
+  }
+
+  const meetingsChannel = await Channel.findOne({
+    repo: requestRepoId,
+    name: "meetings",
+  });
+  const meetingSeeds = [
+    {
+      title: "Seed planning meeting",
+      scheduledFor: new Date(Date.now() + 3 * 864e5),
+      status: "scheduled",
+      createdBy: users.you._id,
+    },
+    {
+      title: "Seed retrospective meeting",
+      scheduledFor: new Date(Date.now() - 3 * 864e5),
+      status: "ended",
+      createdBy: users.maya._id,
+      startedAt: new Date(Date.now() - 4 * 864e5),
+      endedAt: new Date(Date.now() - 3 * 864e5),
+      participants: [
+        {
+          userId: users.maya._id,
+          joinedAt: new Date(Date.now() - 4 * 864e5),
+          leftAt: new Date(Date.now() - 4 * 864e5 + 45 * 60e3),
+        },
+        {
+          userId: users.arjun._id,
+          joinedAt: new Date(Date.now() - 4 * 864e5 + 5 * 60e3),
+          leftAt: new Date(Date.now() - 4 * 864e5 + 40 * 60e3),
+        },
+      ],
+    },
+    {
+      title: "Seed architecture review",
+      scheduledFor: new Date(Date.now() - 8 * 864e5),
+      status: "ended",
+      createdBy: users.you._id,
+      startedAt: new Date(Date.now() - 9 * 864e5),
+      endedAt: new Date(Date.now() - 8 * 864e5),
+      participants: [
+        {
+          userId: users.you._id,
+          joinedAt: new Date(Date.now() - 9 * 864e5),
+          leftAt: new Date(Date.now() - 9 * 864e5 + 30 * 60e3),
+        },
+        {
+          userId: users.kabir._id,
+          joinedAt: new Date(Date.now() - 9 * 864e5 + 2 * 60e3),
+          leftAt: new Date(Date.now() - 9 * 864e5 + 28 * 60e3),
+        },
+      ],
+    },
+  ];
+  for (const seedMeeting of meetingSeeds) {
+    const meeting = await Meeting.create({
+      repoId: requestRepoId,
+      user: seedMeeting.createdBy,
+      ...seedMeeting,
+    });
+    meeting.roomId = `repo-${requestRepoId}-${meeting._id}`;
+    const card = await ChatMessage.create({
+      channel: meetingsChannel._id,
+      sender: seedMeeting.createdBy,
+      text: "",
+      type: "meeting",
+      metadata: {
+        meetingId: meeting._id,
+      },
+    });
+    meeting.messageId = card._id;
+    await meeting.save();
   }
 
   // Follows and stars so the Starred page and suggestions have something to show

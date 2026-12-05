@@ -5,12 +5,13 @@
 import Channel from "../models/channelModel.js";
 import ChatMessage from "../models/chatMessageModel.js";
 import { getRepoAccess } from "../utils/repoAccess.js";
+import { resolveMeetingMetadata } from "../utils/chatHelpers.js";
 
 // ---------------------------------------------------------------------------
 // GET /chat/repos/:repoId/channels
 // ---------------------------------------------------------------------------
 // Returns all channels for a repo, guaranteeing that "general" and
-// "collab-requests" always exist so the frontend never gets an empty list.
+// "collab-requests" and "meetings" always exist so the frontend never gets an empty list.
 export const listChannels = async (req, res) => {
   const access = await getRepoAccess(req.params.repoId, req.user);
   if (!access) return res.status(404).json({ message: "Repository not found" });
@@ -19,7 +20,7 @@ export const listChannels = async (req, res) => {
 
   // Upsert both default channels — $setOnInsert means we only write on creation,
   // so calling this endpoint repeatedly is safe and doesn't overwrite anything.
-  const defaultChannels = ["general", "collab-requests"];
+  const defaultChannels = ["general", "collab-requests", "meetings"];
   for (const name of defaultChannels) {
     await Channel.findOneAndUpdate(
       { repo: repo._id, name },
@@ -89,5 +90,5 @@ export const getMessages = async (req, res) => {
     .limit(50)
     .populate("sender", "username");
 
-  return res.json(messages.reverse());
+  return res.json(await resolveMeetingMetadata(messages.reverse()));
 };
