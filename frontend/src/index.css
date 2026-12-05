@@ -1,83 +1,37 @@
-@import url("https://api.fontshare.com/v2/css?f[]=sharpie@400,500,700&f[]=general-sans@400,500,600,700&f[]=space-grotesk@400,500,600,700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap");
 @import "tailwindcss";
 
-/* ==========================================================================
-   GitVerse global styles: pitch black, cream ink, Sharpie + General Sans
-   ========================================================================== */
-
-:root {
-  --gv-background-start: #05070f;
-  --gv-background-end: #0b1030;
-  --gv-accent-purple: #8b5cf6;
-  --gv-accent-teal: #2dd4bf;
-  --gv-accent-green: #4ade80;
-  --gv-text-90: rgba(255, 255, 255, 0.9);
-  --gv-text-60: rgba(255, 255, 255, 0.6);
-  --gv-font-heading: "Space Grotesk", sans-serif;
-  --gv-font-hud: "JetBrains Mono", monospace;
-  /* Surfaces */
-  --black: #000;
-  --surface: #0d0d0d;
-  --raised: #161616;
-  --line: #2a2a2a;
-
-  /* Text and accents (same values as theme.js and the landing page) */
-  --ink: #f4f1ea;
-  --muted: #a8a399;
-  --blue: #3341ff;
-  --blue-light: #8c96ff; /* use for link/text colour, --blue is too dark on black */
-  --mint: #3ddc97;
-  --pink: #ff7ab8;
-  --violet: #7c3aed;
-  --sh: var(--blue); /* hard-shadow colour, override per panel */
-
-  --font-display: "Sharpie", sans-serif;
-  --font-ui: "General Sans", -apple-system, sans-serif;
-  --font-code: "Fira Code", ui-monospace, Menlo, monospace;
-
-  /* Legacy aliases so existing components keep working. Rename when convenient. */
-  --bg-app: var(--black);
-  --bg-surface: var(--surface);
-  --bg-surface-hover: var(--raised);
-  --border-subtle: var(--line);
-  --border: var(--line);
-  --text-primary: var(--ink);
-  --text-secondary: var(--muted);
-  --text-h: var(--ink);
-  --link-blue: var(--blue-light);
-  --accent: var(--blue-light);
-  --accent-green: var(--blue);
-  --accent-green-hover: #4b58ff;
-
-  color-scheme: dark;
-}
-
-* {
+/* ============================================================================
+3. BASE RESETS & TYPOGRAPHY
+============================================================================ */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
-  scrollbar-color: #3a3a3a var(--black);
 }
 
 body {
   margin: 0;
   font-family: var(--font-ui);
-  background-color: var(--black);
-  color: var(--ink);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
 ::selection {
-  background: var(--blue);
-  color: #fff;
+  background: var(--accent-primary);
+  color: var(--accent-primary-fg);
 }
+
 :focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
 
-/* Sharpie only on the brand and the two biggest headings */
+.font-pixel,
 .logo,
 h1,
 h2 {
@@ -85,18 +39,18 @@ h2 {
   font-style: normal;
   font-weight: 700;
 }
+
 h3,
 h4,
 h5,
 h6 {
   font-family: var(--font-ui);
   font-weight: 600;
-  color: var(--ink);
+  color: var(--text-primary);
 }
 
-/* Zero-specificity so .gv (landing), MUI and component CSS always win */
 :where(a) {
-  color: var(--blue-light);
+  color: var(--accent-primary);
   text-decoration: none;
   font-weight: 500;
 }
@@ -106,105 +60,101 @@ h6 {
 
 code,
 pre,
-kbd {
+kbd,
+.font-mono-code {
   font-family: var(--font-code);
 }
+
 code {
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 2px 6px;
-  font-size: 0.9em;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 3px;
+  padding: 2px 5px;
+  font-size: 0.88em;
 }
+
 pre {
-  background: #0a0a0a;
-  border: 2px solid var(--line);
-  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-hairline);
+  border-radius: 3px;
   padding: 14px;
   overflow: auto;
 }
+
 pre code {
   background: none;
   border: 0;
   padding: 0;
 }
 
-/* Native (non-MUI) buttons and inputs. MUI components are excluded so they keep the theme's styling. */
-button:not([class*="Mui"]),
+/* ============================================================================
+4. SCOPED BUTTONS & INPUTS (No global purple button override!)
+============================================================================ */
 .btn-primary,
 .new-repo-btn {
   font-family: var(--font-ui);
   font-weight: 600;
-  font-size: 14px;
-  color: #fff;
-  background-color: var(--blue);
-  border: 2px solid var(--ink);
-  border-radius: 8px;
+  font-size: 13px;
+  color: var(--accent-primary-fg);
+  background-color: var(--accent-primary);
+  border: 1.5px solid var(--border-pixel);
+  border-radius: 3px;
   padding: 6px 14px;
-  box-shadow: 3px 3px 0 var(--ink);
+  box-shadow: 2px 2px 0px var(--border-pixel);
   cursor: pointer;
   transition:
-    transform 0.1s,
-    box-shadow 0.1s;
+    transform 0.1s ease,
+    filter 0.12s ease;
 }
-button:not([class*="Mui"]):hover,
 .btn-primary:hover,
 .new-repo-btn:hover {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--ink);
+  filter: brightness(1.06);
 }
-button:not([class*="Mui"]):disabled {
-  opacity: 0.5;
+.btn-primary:active,
+.new-repo-btn:active {
+  transform: translate(1.5px, 1.5px);
   box-shadow: none;
-  cursor: not-allowed;
 }
 
-input:not([class*="Mui"]),
-textarea:not([class*="Mui"]),
-select:not([class*="Mui"]) {
+input:not([class*="Mui"]):not([class*="komorebi-input"]):not(.bg-transparent),
+textarea:not([class*="Mui"]):not([class*="komorebi-input"]),
+select:not([class*="Mui"]):not([class*="komorebi-input"]) {
   font-family: var(--font-ui);
-  font-size: 15px;
-  color: var(--ink);
-  background: var(--surface);
-  border: 2px solid rgba(244, 241, 234, 0.35);
-  border-radius: 8px;
-  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-hairline);
+  border-radius: 3px;
+  padding: 6px 10px;
 }
+
 input:not([class*="Mui"]):focus,
 textarea:not([class*="Mui"]):focus,
 select:not([class*="Mui"]):focus {
   outline: none;
-  border-color: var(--ink);
-  box-shadow: 3px 3px 0 var(--blue);
+  border-color: var(--accent-primary);
 }
 
-/* Panels: loud container for sections, flat rows inside them */
-.panel-card {
-  background: var(--surface);
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  box-shadow: 4px 4px 0 var(--sh);
-  padding: 16px;
-}
-.sh-pink {
-  --sh: var(--pink);
-}
-.sh-mint {
-  --sh: var(--mint);
-}
-.sh-violet {
-  --sh: var(--violet);
+/* ============================================================================
+5. KOMOREBI SURFACES & LEGACY PANEL COMPATIBILITY
+============================================================================ */
+.panel-card,
+.komorebi-card {
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-hairline);
+  border-radius: 3px;
+  box-shadow: var(--shadow-pixel-sm);
 }
 
 .list-row {
   padding: 10px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border-hairline);
 }
 .list-row:first-child {
   border-top: 0;
 }
 .list-row:hover {
-  background: var(--raised);
+  background: var(--bg-canvas);
 }
 
 /* Rendered README (react-markdown) */
@@ -214,7 +164,7 @@ select:not([class*="Mui"]):focus {
 .markdown-body h1,
 .markdown-body h2 {
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border-hairline);
 }
 .markdown-body table {
   border-collapse: collapse;
@@ -222,49 +172,33 @@ select:not([class*="Mui"]):focus {
 }
 .markdown-body th,
 .markdown-body td {
-  border: 1px solid var(--line);
+  border: 1px solid var(--border-hairline);
   padding: 6px 12px;
 }
 .markdown-body th {
-  background: var(--raised);
+  background: var(--bg-sidebar);
 }
 .markdown-body blockquote {
   margin: 16px 0;
   padding: 0 16px;
-  border-left: 4px solid var(--violet);
-  color: var(--muted);
+  border-left: 4px solid var(--accent-secondary);
+  color: var(--text-secondary);
 }
 .markdown-body img {
   max-width: 100%;
 }
 .markdown-body input[type="checkbox"] {
   margin-right: 6px;
-  accent-color: var(--blue);
+  accent-color: var(--accent-primary);
 }
 
-.landing-page {
-  overflow-x: hidden;
-  font-family: var(--font-ui);
-}
-
-.landing-page .sharpie-font {
-  font-family: var(--font-display);
-  font-style: normal;
-  font-weight: 700;
-}
-
-.landing-page a:focus-visible,
-.landing-page button:focus-visible {
-  outline-color: var(--ink);
-}
-
-@media (max-width: 640px) {
-  .landing-page .neo-btn {
-    min-height: 42px;
-  }
-
-  .landing-page pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

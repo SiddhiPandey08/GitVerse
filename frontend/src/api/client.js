@@ -1,7 +1,9 @@
 import axios from "axios";
+import { disconnectAllSockets } from "../utils/socketManager";
+import { API_URL } from "../config/runtimeConfig";
 
 const client = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:3000",
+  baseURL: API_URL,
 });
 
 client.interceptors.request.use((config) => {
@@ -18,6 +20,9 @@ client.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem("token");
       localStorage.removeItem("userId");
+      localStorage.removeItem("username");
+      disconnectAllSockets();
+      delete client.defaults.headers.common.Authorization;
       if (window.location.pathname !== "/auth") {
         window.location.replace("/auth");
       }

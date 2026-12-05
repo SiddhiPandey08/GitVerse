@@ -1,117 +1,127 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import PixelIcon from "../shared/PixelIcons";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Box, Paper, Typography } from "@mui/material";
+import { useLocation } from "react-router-dom";
+import { getSnapshotFile } from "../../api/repositories";
 import useCommits from "../../hooks/useCommits";
-import useRepoFile from "../../hooks/useRepoFile";
 import LoadingState from "../common/LoadingState";
 import ErrorState from "../common/ErrorState";
-
+import {
+  SEEDED_FILE_CONTENTS,
+  SEEDED_FILE_CONTENTS_BY_REPO,
+  getRepoById,
+} from "../../seed/seed";
 
 const README_RE = /^readme(\.md|\.markdown|\.txt)?$/i;
 const isMarkdown = (name) => /\.(md|markdown)$/i.test(name);
+const fileName = (path) => path.split("/").pop();
 
-// Keys look like "<repoId>/<commitId>/README.md"; show just the file name.
-const fileName = (key) => key.split("/").pop();
-
-// Commits arrive oldest first, so a later commit replaces an earlier version
-// of the same file. Prefers README.md over README.txt if both exist.
-function findReadme(commits) {
-  const byName = new Map();
-  for (const commit of commits) {
-    for (const key of commit.files || []) {
-      const name = fileName(key);
-      if (README_RE.test(name)) byName.set(name, { name, key });
-    }
-  }
+export function findReadme(files, folder = "") {
   const rank = (name) => (isMarkdown(name) ? 0 : 1);
   return (
-    [...byName.values()].sort((a, b) => rank(a.name) - rank(b.name))[0] || null
+    files
+      .filter((file) => {
+        const path = typeof file === "string" ? file : file.path || file.name;
+        const name = fileName(path);
+        const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+        return README_RE.test(name) && parent === folder;
+      })
+      .map((file) => {
+        const path = typeof file === "string" ? file : file.path || file.name;
+        return { name: fileName(path), path };
+      })
+      .sort((a, b) => rank(a.name) - rank(b.name))[0] || null
   );
 }
 
-// GitHub-dark styling for the HTML that react-markdown produces.
-const markdownSx = {
-  p: 4,
-  color: "#c9d1d9",
-  fontSize: "16px",
-  lineHeight: 1.6,
-  wordWrap: "break-word",
-  "& h1, & h2, & h3, & h4, & h5, & h6": {
-    mt: 3,
-    mb: 2,
-    fontWeight: 600,
-    lineHeight: 1.25,
-    color: "#f0f6fc",
-  },
-  "& h1": {
-    fontSize: "2em",
-    mt: 0,
-    pb: "0.3em",
-    borderBottom: "1px solid #21262d",
-  },
-  "& h2": { fontSize: "1.5em", pb: "0.3em", borderBottom: "1px solid #21262d" },
-  "& h3": { fontSize: "1.25em" },
-  "& p, & ul, & ol, & blockquote, & pre, & table": { mt: 0, mb: 2 },
-  "& ul, & ol": { pl: 4 },
-  "& li + li": { mt: "0.25em" },
-  "& a": { color: "#58a6ff" },
-  "& code": {
-    fontFamily: "monospace",
-    fontSize: "85%",
-    backgroundColor: "rgba(110,118,129,0.4)",
-    px: "0.4em",
-    py: "0.2em",
-    borderRadius: "6px",
-  },
-  "& pre": {
-    backgroundColor: "#161b22",
-    p: 2,
-    overflow: "auto",
-    borderRadius: "6px",
-    lineHeight: 1.45,
-  },
-  "& pre code": { backgroundColor: "transparent", p: 0, fontSize: "100%" },
-  "& blockquote": {
-    m: 0,
-    pl: 2,
-    color: "#8b949e",
-    borderLeft: "0.25em solid #30363d",
-  },
-  "& table": { borderCollapse: "collapse", display: "block", overflow: "auto" },
-  "& th, & td": { border: "1px solid #30363d", px: 1.5, py: 0.75 },
-  "& tr:nth-of-type(2n)": { backgroundColor: "#161b22" },
-  "& img": { maxWidth: "100%" },
-  "& hr": { border: 0, borderTop: "1px solid #30363d", my: 3 },
-  "& input[type='checkbox']": { mr: 1 },
-};
+function textFromCode(children) {
+  if (children == null) return "";
+  if (typeof children === "string") return children;
+  if (Array.isArray(children)) return children.map(textFromCode).join("");
+  return textFromCode(children?.props?.children);
+}
 
-// Open links in a new tab so readers don't lose the repo page.
-const markdownComponents = {
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
-};
+function headingText(children) {
+  if (children == null) return "";
+  if (typeof children === "string" || typeof children === "number")
+    return String(children);
+  if (Array.isArray(children)) return children.map(headingText).join("");
+  return headingText(children?.props?.children);
+}
+
+function slugify(value) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w -]/g, "")
+    .replace(/\s+/g, "-");
+}
 
 function safeUrlTransform(url) {
   if (!url) return "";
   const trimmed = url.trim();
-  if (/^(https?:|mailto:|tel:)/i.test(trimmed) || trimmed.startsWith("/") || trimmed.startsWith("#")) {
+  if (
+    /^(https?:|mailto:|tel:)/i.test(trimmed) ||
+    trimmed.startsWith("/") ||
+    trimmed.startsWith("#")
+  ) {
     return trimmed;
   }
   return "";
 }
 
-export default function RepoReadme({ repoId, name, description, commitsState }) {
+function readmeHeadings(text) {
+  return text
+    .split("\n")
+    .map((line) => {
+      const match = line.match(/^(#{1,3})\s+(.+?)\s*#*\s*$/);
+      if (!match) return null;
+      return {
+        level: match[1].length,
+        title: match[2].replace(/[`*_~]/g, ""),
+        id: slugify(match[2].replace(/[`*_~]/g, "")),
+      };
+    })
+    .filter(Boolean);
+}
+
+export default function RepoReadme({
+  repoId,
+  name,
+  description,
+  commitsState,
+  folderPath,
+  canWrite = false,
+}) {
   const [state, setState] = useState({ status: "loading" });
-  const { commits, loading: commitsLoading, error: commitsError, reload } = useCommits(repoId, commitsState);
-  const { load: loadFile } = useRepoFile(repoId);
+  const [tocOpen, setTocOpen] = useState(false);
+  const [copyError, setCopyError] = useState("");
+  const location = useLocation();
+  const sharedCommits = useCommits(repoId, commitsState);
+  const commits = sharedCommits?.commits || [];
+  const commitsLoading = sharedCommits?.loading;
+  const commitsError = sharedCommits?.error;
+  const reload = sharedCommits?.reload;
+  const params = new URLSearchParams(location.search);
+  const selectedPath = params.get("path") || "";
+  const requestedSnapshot = params.get("snapshot");
+  const folder =
+    folderPath ??
+    (selectedPath.includes("/")
+      ? selectedPath.slice(0, selectedPath.lastIndexOf("/"))
+      : "");
+  const activeCommit =
+    commits.find((commit) =>
+      [commit._id, commit.hash].some(
+        (value) => String(value || "") === requestedSnapshot,
+      ),
+    ) ||
+    commits.find((commit) => commit.isHead) ||
+    [...commits].reverse()[0];
 
   useEffect(() => {
     let cancelled = false;
-
     if (commitsLoading) {
       setState({ status: "loading" });
       return undefined;
@@ -121,110 +131,170 @@ export default function RepoReadme({ repoId, name, description, commitsState }) 
       return undefined;
     }
 
-    (async () => {
+    const loadReadme = async () => {
       try {
-        const readme = findReadme(commits);
+        if (!/^[0-9a-fA-F]{24}$/.test(repoId || "")) {
+          const seededRepo = getRepoById(repoId);
+          const readme = findReadme(seededRepo?.files || [], folder);
+          const text =
+            readme &&
+            (SEEDED_FILE_CONTENTS_BY_REPO?.[seededRepo?._id]?.[readme.path] ||
+              SEEDED_FILE_CONTENTS[readme.path] ||
+              SEEDED_FILE_CONTENTS[readme.name]);
+          if (!cancelled) {
+            setState(
+              typeof text === "string"
+                ? { status: "ready", name: readme.name, text }
+                : { status: "none" },
+            );
+          }
+          return;
+        }
+
+        const readme = activeCommit
+          ? findReadme(activeCommit.snapshotFiles || [], folder)
+          : null;
         if (!readme) {
           if (!cancelled) setState({ status: "none" });
           return;
         }
-
-        const text = await loadFile(readme.key, "text");
+        const response = await getSnapshotFile(repoId, activeCommit._id, readme.path);
+        if (!cancelled) {
+          setState({ status: "ready", name: readme.name, text: String(response.data) });
+        }
+      } catch (error) {
+        console.error("Error loading README:", error.response?.data || error.message);
         if (!cancelled) {
           setState({
-            status: "ready",
-            name: readme.name,
-            text: String(text),
+            status: "error",
+            message: error.response?.data?.message || "Couldn't load the README.",
           });
         }
-      } catch (err) {
-        console.error(
-          "Error loading README:",
-          err.response?.data || err.message,
-        );
-        if (!cancelled) setState({ status: "error", message: "Couldn't load the README." });
       }
-    })();
+    };
 
+    loadReadme();
     return () => {
       cancelled = true;
     };
-  }, [commits, commitsError, commitsLoading, loadFile]);
+  }, [activeCommit, commitsError, commitsLoading, folder, repoId]);
 
-  const headerLabel = state.status === "ready" ? state.name : "README";
+  const headings = useMemo(
+    () =>
+      state.status === "ready" && isMarkdown(state.name)
+        ? readmeHeadings(state.text)
+        : [],
+    [state],
+  );
+  const components = useMemo(
+    () => ({
+      a: ({ href, children }) => (
+        <a
+          href={href}
+          target={/^(https?:|mailto:|tel:)/i.test(href || "") ? "_blank" : undefined}
+          rel="noopener noreferrer"
+        >
+          {children}
+        </a>
+      ),
+      h1: ({ children }) => <h1 id={slugify(headingText(children))}>{children}</h1>,
+      h2: ({ children }) => <h2 id={slugify(headingText(children))}>{children}</h2>,
+      h3: ({ children }) => <h3 id={slugify(headingText(children))}>{children}</h3>,
+      code: ({ className, children }) => <code className={className}>{children}</code>,
+      pre: ({ children }) => {
+        const text = textFromCode(children);
+        return (
+          <div className="repo-readme-code-block">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(text);
+                  setCopyError("");
+                } catch {
+                  setCopyError("Couldn't copy code block.");
+                }
+              }}
+            >
+              Copy
+            </button>
+            <pre>{children}</pre>
+          </div>
+        );
+      },
+      img: ({ src, alt }) => <img src={src} alt={alt} style={{ maxWidth: "100%" }} />,
+    }),
+    [],
+  );
 
   return (
-    <Paper
-      elevation={0}
-      sx={{
-        backgroundColor: "#0d1117",
-        border: "1px solid #30363d",
-        borderRadius: "6px",
-      }}
+    <section
+      className="repo-readme-card"
+      id="repo-readme"
+      aria-label="Repository README"
     >
-      <Box
-        sx={{
-          p: 2,
-          borderBottom: "1px solid #30363d",
-          fontWeight: 600,
-          fontSize: "14px",
-        }}
-      >
-        {headerLabel}
-      </Box>
+      <header className="repo-readme-header">
+        <div className="repo-readme-tab">
+          <PixelIcon name="file-text" />
+          {state.status === "ready" ? state.name : "README"}
+        </div>
+      </header>
 
       {state.status === "loading" && (
-        <LoadingState message="Loading README..." />
+        <div className="repo-readme-body">
+          <LoadingState message="Loading README…" />
+        </div>
       )}
-
       {state.status === "error" && (
-        <Box sx={{ p: 2 }}>
+        <div className="repo-readme-body">
           <ErrorState message={state.message} onRetry={reload} />
-        </Box>
+        </div>
       )}
-
-      {state.status === "ready" &&
-        (isMarkdown(state.name) ? (
-          <Box sx={markdownSx}>
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={markdownComponents}
-              skipHtml
-              urlTransform={safeUrlTransform}
-            >
-              {state.text}
-            </ReactMarkdown>
-          </Box>
-        ) : (
-          <Box
-            component="pre"
-            sx={{
-              m: 0,
-              p: 4,
-              overflow: "auto",
-              fontFamily: "monospace",
-              fontSize: "14px",
-              color: "#c9d1d9",
-            }}
-          >
-            {state.text}
-          </Box>
-        ))}
-
+      {state.status === "ready" && (
+        <>
+          {tocOpen && headings.length > 0 && (
+            <nav className="repo-readme-toc" aria-label="README outline">
+              <strong>On this page</strong>
+              <ul>
+                {headings.map((heading, index) => (
+                  <li
+                    key={`${heading.id}-${index}`}
+                    style={{ marginLeft: `${(heading.level - 1) * 10}px` }}
+                  >
+                    <a href={`#${heading.id}`}>{heading.title}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          {isMarkdown(state.name) ? (
+            <div className="repo-readme-body">
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                components={components}
+                skipHtml
+                urlTransform={safeUrlTransform}
+              >
+                {state.text}
+              </ReactMarkdown>
+            </div>
+          ) : (
+            <pre className="repo-readme-body">{state.text}</pre>
+          )}
+          {copyError && (
+            <p className="repo-file-inline-error" role="status">
+              {copyError}
+            </p>
+          )}
+        </>
+      )}
       {state.status === "none" && (
-        <Box sx={{ p: 4 }}>
-          <Typography variant="h4" sx={{ fontWeight: 700, mb: 2 }}>
-            {name}
-          </Typography>
-          <Typography sx={{ color: "#8b949e" }}>
-            {description || "No description provided."}
-          </Typography>
-          <Typography sx={{ color: "#8b949e", fontSize: "13px", mt: 3 }}>
-            Add a <code>README.md</code> to the repo and push it to show it
-            here.
-          </Typography>
-        </Box>
+        <div className="repo-readme-none">
+          <h2>{name}</h2>
+          <p>{description || "No description provided."}</p>
+          <p>Add a README.md to this folder and push it to show it here.</p>
+        </div>
       )}
-    </Paper>
+    </section>
   );
 }

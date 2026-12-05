@@ -3,6 +3,7 @@
 //           sockets/meeting.js, sockets/channels.js, models/userModel.js.
 
 import express from "express";
+import helmet from "helmet";
 import cors from "cors";
 import mongoose from "mongoose";
 import http from "http";
@@ -15,8 +16,10 @@ import meetingRouter from "./routes/meeting.router.js";
 import registerMeetingSockets from "./sockets/meeting.js";
 import chatRouter from "./routes/chat.router.js";
 import registerChannelSockets from "./sockets/channels.js";
+import { validateEnv } from "./config/validateEnv.js";
 
 export async function startServer() {
+  validateEnv();
   console.log("Initializing the server...");
 
   const mongoDbUri = process.env.MONGODB_URI;
@@ -25,9 +28,10 @@ export async function startServer() {
   }
 
   // Parse allowed origins from CLIENT_ORIGIN env var (comma-separated list).
-  // Default to localhost:5173 for local dev. Never use "*" — that bypasses cookies.
+  // Keep the localhost fallback limited to development.
   const allowedOrigins = (
-    process.env.CLIENT_ORIGIN || "http://localhost:5173"
+    process.env.CLIENT_ORIGIN ||
+    (process.env.NODE_ENV === "production" ? "" : "http://localhost:5173")
   )
     .split(",")
     .map((o) => o.trim())
@@ -44,8 +48,10 @@ export async function startServer() {
   // IP arrives in X-Forwarded-For.  "trust proxy 1" tells Express to read it
   // so that express-rate-limit counts requests per real IP, not the proxy IP.
   app.set("trust proxy", 1);
+  app.use(helmet());
   app.use(cors(corsOptions));
   app.use(express.json());
+  app.get("/health", (_req, res) => res.json({ status: "ok" }));
 
   // Rate-limit the /chat and /issues API paths — prevents bulk scraping or spam.
   // 100 requests per 15 minutes per IP is generous for normal use.

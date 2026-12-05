@@ -14,6 +14,7 @@ import MuiCard from "@mui/material/Card";
 import { styled } from "@mui/material/styles";
 import { useAuth } from "../../authContext";
 import { signUp } from "../../api/users";
+import StarField from "../common/StarField";
 
 const Card = styled(MuiCard)(({ theme }) => ({
   display: "flex",
@@ -23,15 +24,11 @@ const Card = styled(MuiCard)(({ theme }) => ({
   padding: theme.spacing(4),
   gap: theme.spacing(2),
   margin: "auto",
-  boxShadow:
-    "hsla(220, 30%, 5%, 0.05) 0px 5px 15px 0px, hsla(220, 25%, 10%, 0.05) 0px 15px 35px -5px",
+  backgroundColor: theme.palette.background.paper,
+  border: `1px solid ${theme.palette.divider}`,
   [theme.breakpoints.up("sm")]: {
     width: "450px",
   },
-  ...theme.applyStyles("dark", {
-    boxShadow:
-      "hsla(220, 30%, 5%, 0.5) 0px 5px 15px 0px, hsla(220, 25%, 10%, 0.08) 0px 15px 35px -5px",
-  }),
 }));
 
 const SignUpContainer = styled(Stack)(({ theme }) => ({
@@ -41,20 +38,8 @@ const SignUpContainer = styled(Stack)(({ theme }) => ({
   [theme.breakpoints.up("sm")]: {
     padding: theme.spacing(4),
   },
-  "&::before": {
-    content: '""',
-    display: "block",
-    position: "absolute",
-    zIndex: -1,
-    inset: 0,
-    backgroundImage:
-      "radial-gradient(ellipse at 50% 50%, hsl(210, 100%, 97%), hsl(0, 0%, 100%))",
-    backgroundRepeat: "no-repeat",
-    ...theme.applyStyles("dark", {
-      backgroundImage:
-        "radial-gradient(at 50% 50%, hsla(210, 100%, 16%, 0.5), hsl(220, 30%, 5%))",
-    }),
-  },
+  position: "relative",
+  backgroundColor: theme.palette.background.default,
 }));
 
 export default function SignUp() {
@@ -121,7 +106,12 @@ export default function SignUp() {
       });
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("userId", res.data.userId);
-      setCurrUser({ _id: res.data.userId, id: res.data.userId });
+      localStorage.setItem("username", res.data.username || username);
+      setCurrUser({
+        _id: res.data.userId,
+        id: res.data.userId,
+        username: res.data.username || username,
+      });
 
       setLoading(false);
       window.location.href = "/dashboard";
@@ -143,14 +133,14 @@ export default function SignUp() {
     <>
       <CssBaseline enableColorScheme />
       <SignUpContainer
-        style={{ backgroundColor: "#233B5D" }}
         direction="column"
         sx={{ justifyContent: "space-between" }}
       >
-        <Card
-          variant="outlined"
-          style={{ backgroundColor: "#F4F1BB", alignSelf: "center" }}
-        >
+        <StarField />
+        <Card variant="outlined">
+          <div style={{width:72,height:72,borderRadius:'50%',background:'hsl(220 45% 45%)',color:'#fff',display:'flex',alignItems:'center',justifyContent:'center',fontSize:30,fontWeight:700,flexShrink:0,margin:'0 auto'}}>
+            M
+          </div>
           <Typography
             component="h1"
             variant="h4"
@@ -159,7 +149,6 @@ export default function SignUp() {
               fontSize: "clamp(2rem, 10vw, 2.15rem)",
               textAlign: "center",
             }}
-            style={{ color: "#233B5D" }}
           >
             Sign up
           </Typography>
@@ -231,6 +220,7 @@ export default function SignUp() {
             </FormControl>
 
             <Button
+              className="btn-primary"
               fullWidth
               variant="contained"
               type="submit"

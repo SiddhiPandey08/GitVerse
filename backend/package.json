@@ -4,8 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "seed": "node seed/seed.js"
+    "start": "node index.js launch",
+    "seed": "node seed/seed.js",
+    "migrate:commit-snapshots": "node scripts/migrateCommitSnapshots.js"
   },
   "keywords": [],
   "author": "",
@@ -18,9 +19,11 @@
     "bcryptjs": "^3.0.3",
     "body-parser": "^2.3.0",
     "cors": "^2.8.6",
+    "diff": "^9.0.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-rate-limit": "^8.7.1",
+    "helmet": "^8.3.0",
     "http": "^0.0.1-security",
     "jsonwebtoken": "^9.0.3",
     "mongodb": "^7.4.0",

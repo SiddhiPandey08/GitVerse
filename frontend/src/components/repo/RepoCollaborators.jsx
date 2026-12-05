@@ -16,17 +16,34 @@ import {
   ListItem,
   ListItemText,
 } from "@mui/material";
+import { Link, useParams } from "react-router-dom";
+import { getRepoById } from "../../seed/seed";
+import CharacterAvatar from "../common/CharacterAvatar";
 import {
   listCollaborators,
   addCollaborator,
   removeCollaborator,
 } from "../../api/repositories";
 import LoadingState from "../common/LoadingState";
-import EmptyState from "../common/EmptyState";
 import ErrorState from "../common/ErrorState";
 
+const timeAgo = (value) => {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86400)}d ago`;
+};
+
 // Displays and manages collaborators for a repository.
-export default function RepoCollaborators({ repoId, isOwner = false }) {
+export default function RepoCollaborators({
+  repoId: propRepoId,
+  isOwner = false,
+  collabRequestState,
+}) {
+  const { repoId: routeRepoId, id: routeId } = useParams();
+  const repoId = propRepoId || routeRepoId || routeId;
+
   const [collaborators, setCollaborators] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -35,20 +52,38 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
   const [actionNotice, setActionNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const [busyUser, setBusyUser] = useState(null);
+  const {
+    pendingRequests = [],
+    loading: requestsLoading = false,
+    error: requestsError = "",
+    busyRequest = null,
+    revision = 0,
+    resolveRequest,
+  } = collabRequestState || {};
 
   // Loads current collaborators list.
   const loadCollaborators = useCallback(async () => {
     setLoading(true);
     setError("");
+
+    const seedRepo = getRepoById(repoId);
+    const seedCollabs = seedRepo?.collaborators || [];
+    const isMongoId = /^[0-9a-fA-F]{24}$/.test(repoId);
+
+    if (!isMongoId) {
+      setCollaborators(seedCollabs);
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await listCollaborators(repoId);
-      setCollaborators(res.data?.collaborators || []);
+      setCollaborators(res.data?.collaborators || seedCollabs);
     } catch (err) {
-      // If non-owner hits 403 on this specific endpoint, fail gracefully
       if (err.response?.status === 403) {
         setError("Only repository owners can view the detailed collaborators management list.");
       } else {
-        setError(err.response?.data?.message || err.message || "Failed to load collaborators.");
+        setCollaborators(seedCollabs);
       }
     } finally {
       setLoading(false);
@@ -58,6 +93,38 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
   useEffect(() => {
     loadCollaborators();
   }, [loadCollaborators]);
+
+  useEffect(() => {
+    if (revision > 0) loadCollaborators();
+  }, [loadCollaborators, revision]);
+
+  const handleRequestDecision = async (request, decision) => {
+    const author = request.author?.username || "this user";
+    const action = decision === "grant" ? "grant" : "reject";
+    if (!window.confirm(`Are you sure you want to ${action} ${author}'s request?`)) {
+      return;
+    }
+    setActionError("");
+    setActionNotice("");
+    try {
+      if (!resolveRequest) {
+        throw new Error("Collaboration request actions are unavailable.");
+      }
+      const response = await resolveRequest(
+        request._id,
+        decision,
+        loadCollaborators,
+      );
+      setActionNotice(
+        response?.message ||
+          (decision === "grant" ? "Request granted." : "Request rejected."),
+      );
+    } catch (err) {
+      setActionError(
+        err.response?.data?.message || err.message || `Failed to ${action} request.`,
+      );
+    }
+  };
 
   // Adds a user as a collaborator.
   const handleAddCollaborator = async (e) => {
@@ -107,9 +174,10 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
   return (
     <Paper
       elevation={0}
+      className="komorebi-card komorebi-card-hover"
       sx={{
-        backgroundColor: "#0d1117",
-        border: "1px solid #30363d",
+        backgroundColor: "var(--bg-surface)",
+        border: "1px solid var(--border-hairline)",
         borderRadius: "6px",
         mb: 3,
         overflow: "hidden",
@@ -119,14 +187,14 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
       <Box
         sx={{
           p: 2,
-          backgroundColor: "#161b22",
-          borderBottom: "1px solid #30363d",
+          backgroundColor: "var(--bg-sidebar)",
+          borderBottom: "1px solid var(--border-hairline)",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
         }}
       >
-        <Typography sx={{ fontSize: "14px", fontWeight: 600, color: "#f0f6fc" }}>
+        <Typography sx={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
           Collaborators ({collaborators.length})
         </Typography>
         {isOwner ? (
@@ -135,10 +203,10 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
             size="small"
             sx={{
               height: 20,
-              fontSize: "11px",
-              backgroundColor: "rgba(46, 160, 67, 0.2)",
-              color: "#3fb950",
-              border: "1px solid rgba(46, 160, 67, 0.4)",
+              fontSize: 12,
+              backgroundColor: "var(--btn-success-soft)",
+              color: "var(--btn-success)",
+              border: "1px solid var(--btn-success)",
             }}
           />
         ) : (
@@ -147,9 +215,9 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
             size="small"
             sx={{
               height: 20,
-              fontSize: "11px",
-              backgroundColor: "rgba(139, 148, 158, 0.2)",
-              color: "#8b949e",
+              fontSize: 12,
+              backgroundColor: "var(--btn-neutral-soft)",
+              color: "var(--text-muted)",
             }}
           />
         )}
@@ -160,7 +228,7 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
         <Alert
           severity="success"
           onClose={() => setActionNotice("")}
-          sx={{ borderRadius: 0, backgroundColor: "#121d15", color: "#3fb950" }}
+          sx={{ borderRadius: 0, backgroundColor: "var(--btn-success-soft)", color: "var(--btn-success)" }}
         >
           {actionNotice}
         </Alert>
@@ -169,10 +237,15 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
         <Alert
           severity="error"
           onClose={() => setActionError("")}
-          sx={{ borderRadius: 0, backgroundColor: "#1f1315", color: "#f85149" }}
+          sx={{ borderRadius: 0, backgroundColor: "var(--btn-danger-soft)", color: "var(--btn-danger)" }}
         >
           {actionError}
         </Alert>
+      )}
+      {isOwner && requestsError && (
+        <Box sx={{ p: 2 }}>
+          <ErrorState message={requestsError} />
+        </Box>
       )}
 
       {/* Add collaborator form (owner only) */}
@@ -182,8 +255,8 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
           onSubmit={handleAddCollaborator}
           sx={{
             p: 2,
-            borderBottom: "1px solid #30363d",
-            backgroundColor: "#161b22",
+            borderBottom: "1px solid var(--border-hairline)",
+            backgroundColor: "var(--bg-sidebar)",
             display: "flex",
             gap: 1.5,
             alignItems: "center",
@@ -191,6 +264,7 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
           }}
         >
           <TextField
+            className="komorebi-input"
             size="small"
             placeholder="Username to add..."
             value={username}
@@ -199,29 +273,31 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
             sx={{
               flex: "1 1 200px",
               "& .MuiOutlinedInput-root": {
-                backgroundColor: "#0d1117",
-                color: "#c9d1d9",
+                backgroundColor: "var(--bg-canvas)",
+                color: "var(--text-secondary)",
                 fontSize: "13px",
-                "& fieldset": { borderColor: "#30363d" },
-                "&:hover fieldset": { borderColor: "#58a6ff" },
+                "& fieldset": { borderColor: "var(--border-hairline)" },
+                "&:hover fieldset": { borderColor: "var(--accent-primary)" },
               },
             }}
           />
           <Button
+            className="btn-primary"
             type="submit"
             size="small"
             variant="contained"
             disabled={submitting || !username.trim()}
             sx={{
-              backgroundColor: "#238636",
+              backgroundColor: "var(--btn-primary)",
+              color: "var(--btn-primary-fg)",
               textTransform: "none",
               fontSize: "12px",
               fontWeight: 600,
-              "&:hover": { backgroundColor: "#2ea043" },
+              "&:hover": { backgroundColor: "var(--btn-primary)" },
             }}
           >
             {submitting ? (
-              <CircularProgress size={14} sx={{ color: "#fff" }} />
+              <CircularProgress size={14} sx={{ color: "var(--btn-primary-fg)" }} />
             ) : (
               "Add Collaborator"
             )}
@@ -237,8 +313,76 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
         </Box>
       )}
 
+      {isOwner && pendingRequests.length > 0 && (
+        <Box sx={{ px: 2, py: 1.5, borderBottom: "1px solid var(--border-hairline)" }}>
+          <Typography sx={{ fontSize: "13px", fontWeight: 600, mb: 0.5 }}>
+            Pending requests ({pendingRequests.length})
+          </Typography>
+          {requestsLoading ? (
+            <LoadingState message="Refreshing requests..." />
+          ) : (
+            pendingRequests.map((request) => {
+              const requester = request.author?.username || "Unknown";
+              return (
+                <Box
+                  key={request._id}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.25,
+                    py: 1.25,
+                    borderTop: "1px solid var(--border-hairline)",
+                    "&:first-of-type": { borderTop: "none" },
+                  }}
+                >
+                  <CharacterAvatar username={requester} size={34} />
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+                      @{requester}
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: "var(--text-muted)" }}>
+                      {request.description}
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: "var(--text-muted)", mt: 0.25 }}>
+                      opened {timeAgo(request.createdAt)}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: "flex", gap: 0.75, flexShrink: 0 }}>
+                    <Button
+                      className="btn-success-soft"
+                      size="small"
+                      variant="outlined"
+                      disabled={busyRequest === request._id}
+                      onClick={() => handleRequestDecision(request, "grant")}
+                      sx={{ fontSize: 12, textTransform: "none", color: "var(--btn-success)" }}
+                    >
+                      Grant
+                    </Button>
+                    <Button
+                      className="btn-danger-soft"
+                      size="small"
+                      variant="outlined"
+                      color="error"
+                      disabled={busyRequest === request._id}
+                      onClick={() => handleRequestDecision(request, "reject")}
+                      sx={{ fontSize: 12, textTransform: "none", color: "var(--btn-danger)" }}
+                    >
+                      Reject
+                    </Button>
+                  </Box>
+                </Box>
+              );
+            })
+          )}
+        </Box>
+      )}
+
       {!loading && !error && collaborators.length === 0 && (
-        <EmptyState message="No collaborators have been added yet." />
+        <Box sx={{ p: 3, textAlign: "center" }}>
+          <Typography sx={{ color: "var(--text-muted)", fontSize: 13 }}>
+            It's quiet in here... invite someone to the studio.
+          </Typography>
+        </Box>
       )}
 
       {/* Collaborator List */}
@@ -252,7 +396,7 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
               <ListItem
                 key={collab._id || name || index}
                 sx={{
-                  borderTop: index === 0 ? "none" : "1px solid #21262d",
+                  borderTop: index === 0 ? "none" : "1px solid var(--border-hairline)",
                   px: 2,
                   py: 1.5,
                   display: "flex",
@@ -262,12 +406,14 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
               >
                 <ListItemText
                   primary={
-                    <Typography sx={{ fontSize: "14px", fontWeight: 600, color: "#f0f6fc" }}>
-                      {name}
+                    <Typography sx={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
+                      {collab?._id ? (
+                        <Link to={`/users/${collab._id}`}>{name}</Link>
+                      ) : name}
                     </Typography>
                   }
                   secondary={
-                    <Typography sx={{ fontSize: "12px", color: "#8b949e" }}>
+                    <Typography sx={{ fontSize: "12px", color: "var(--text-muted)" }}>
                       Write access to push code and participate in team channels
                     </Typography>
                   }
@@ -275,25 +421,27 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
 
                 {isOwner && (
                   <Button
+                    className="btn-danger-soft"
                     size="small"
                     variant="outlined"
                     color="error"
                     disabled={isBusy}
                     onClick={() => handleRemoveCollaborator(name)}
                     sx={{
-                      fontSize: "11px",
+                      fontSize: "12px",
                       py: 0.25,
                       px: 1,
                       textTransform: "none",
-                      color: "#f85149",
-                      borderColor: "#30363d",
-                      backgroundColor: "#21262d",
-                      "&:hover": { backgroundColor: "rgba(248,81,73,0.1)" },
+                      color: "var(--btn-danger)",
+                      borderColor: "var(--border-hairline)",
+                      backgroundColor: "var(--bg-subtle)",
+                      "&:hover": { backgroundColor: "var(--btn-danger-soft)" },
                     }}
                   >
                     Remove
                   </Button>
                 )}
+
               </ListItem>
             );
           })}
@@ -302,4 +450,3 @@ export default function RepoCollaborators({ repoId, isOwner = false }) {
     </Paper>
   );
 }
-

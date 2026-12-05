@@ -26,11 +26,11 @@ export default function HeatMapProfile({ userId }) {
   }, [userId]);
 
   const panelColors = {
-    0: "#DFE0C3", // spring - no/minimal activity
-    2: "#B8D8B0", // soft sage green
-    5: "#7FB88F", // medium green
-    10: "#4A9463", // deeper green
-    15: "#2D6B47", // dark green - very high activity
+    0: "var(--bg-subtle)",
+    2: "var(--accent-secondary-soft)",
+    5: "var(--accent-secondary)",
+    10: "var(--accent-warm)",
+    15: "var(--accent-primary)",
   };
   if (loading) return <p className="empty-state">Loading activity...</p>;
   if (error) return <p className="empty-state">{error}</p>;
@@ -44,7 +44,7 @@ export default function HeatMapProfile({ userId }) {
         endDate={new Date()}
         panelColors={panelColors}
         width={990}
-        style={{ color: "#DFE0C3", minWidth: 720 }}
+        style={{ color: "var(--text-muted)", minWidth: 720 }}
       />
     </div>
   );

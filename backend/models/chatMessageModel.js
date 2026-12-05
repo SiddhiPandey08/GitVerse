@@ -14,9 +14,12 @@ const ChatMessageSchema = new Schema(
     },
     text: {
       type: String,
-      required: true,
+      required: function () {
+        return this.type !== "meeting";
+      },
       trim: true,
       maxlength: 2000,
+      default: "",
     },
     type: {
       type: String,

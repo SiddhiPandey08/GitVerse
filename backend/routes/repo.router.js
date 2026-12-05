@@ -13,15 +13,18 @@ import {
   updateRepository,
   visibilityToggle,
   starToggle,
+  updateRepositoryDescription,
   deleteRepository,
   getRepositoriesForCurrUser,
   getRepoCommits,
   getRepoFile,
+  getSnapshotFile,
   listCollaborators,
   addCollaborator,
   removeCollaborator,
   markCommitReviewed,
   revertCommit,
+  getCommitDiff,
   getUploadUrls,
   getDownloadUrls,
 } from "../controllers/repoControllers.js";
@@ -31,6 +34,8 @@ import {
   getUpcomingMeetings,
   cancelMeeting,
   startMeeting,
+  getLiveMeeting,
+  listMeetings,
 } from "../controllers/meetingControllers.js";
 
 import { authMiddleware } from "../middlewares/authMiddleware.js";
@@ -69,6 +74,12 @@ repoRouter.patch(
 
 // Star requires auth to prevent anonymous abuse.
 repoRouter.patch("/toggle-star/:repoId", authMiddleware, starToggle);
+repoRouter.patch(
+  "/:repoId/description",
+  authMiddleware,
+  authorizeRepoOwner,
+  updateRepositoryDescription,
+);
 
 repoRouter.delete(
   "/delete/:repoId",
@@ -79,6 +90,12 @@ repoRouter.delete(
 
 repoRouter.get("/:repoId/file", authMiddleware, getRepoFile);
 repoRouter.get("/:repoId/commits", authMiddleware, getRepoCommits);
+repoRouter.get("/:repoId/commits/:commitId/file", authMiddleware, getSnapshotFile);
+repoRouter.get(
+  "/:repoId/commits/:commitId/diff",
+  authMiddleware,
+  getCommitDiff,
+);
 
 // Signed S3 upload URLs: writer only (owner or collaborator) so viewers can't
 // inject files.  The server validates the commitId and each file name.
@@ -138,6 +155,21 @@ repoRouter.post(
   "/:repoId/meetings/schedule",
   authMiddleware,
   scheduleMeeting,
+);
+repoRouter.post(
+  "/:repoId/meetings",
+  authMiddleware,
+  startMeeting,
+);
+repoRouter.get(
+  "/:repoId/meetings/live",
+  authMiddleware,
+  getLiveMeeting,
+);
+repoRouter.get(
+  "/:repoId/meetings",
+  authMiddleware,
+  listMeetings,
 );
 repoRouter.get(
   "/:repoId/meetings/upcoming",

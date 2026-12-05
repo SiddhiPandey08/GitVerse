@@ -40,8 +40,13 @@ export const getAllRepositories = () =>
   client.get("/repositories/all").then(normalizeResponse);
 export const getRepositoriesByOwner = (userId) =>
   client.get(`/repositories/owner/${userId}`).then(normalizeResponse);
-export const getRepositoriesForUser = (userId) =>
-  client.get(`/repositories/user/${userId}`).then(normalizeResponse);
+export const getRepositoriesForCurrentUser = async (userId) => {
+  const response = await client.get(`/repositories/user/${userId}`);
+  const normalized = normalizeResponse(response);
+  return Array.isArray(normalized.data)
+    ? normalized.data
+    : normalized.data?.repositories || [];
+};
 export const getRepository = (repoId) =>
   client.get(`/repositories/${repoId}`).then(normalizeResponse);
 export const createRepository = (payload) =>
@@ -50,14 +55,23 @@ export const toggleVisibility = (repoId) =>
   client.patch(`/repositories/toggle-visibility/${repoId}`).then(normalizeResponse);
 export const toggleStar = (repoId) =>
   client.patch(`/repositories/toggle-star/${repoId}`).then(normalizeResponse);
+export const updateRepositoryDescription = (repoId, description) =>
+  client.patch(`/repositories/${repoId}/description`, { description }).then(normalizeResponse);
 export const deleteRepository = (repoId) =>
   client.delete(`/repositories/delete/${repoId}`);
 export const getRepositoryCommits = (repoId) =>
   client.get(`/repositories/${repoId}/commits`);
+export const getCommitDiff = (repoId, commitId) =>
+  client.get(`/api/repos/${repoId}/commits/${commitId}/diff`);
 export const getRepositoryFile = (repoId, key, responseType = "json") =>
   client.get(`/repositories/${repoId}/file`, {
     params: { key },
     responseType,
+  });
+export const getSnapshotFile = (repoId, commitId, path) =>
+  client.get(`/repositories/${repoId}/commits/${commitId}/file`, {
+    params: { path },
+    responseType: "text",
   });
 
 // Fetches the list of collaborators for a repository (owner-only endpoint).

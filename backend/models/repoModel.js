@@ -14,6 +14,10 @@ const RepositorySchema = new Schema(
     description: {
       type: String,
     },
+    language: {
+      type: String,
+      trim: true,
+    },
     content: {
       type: String,
     },

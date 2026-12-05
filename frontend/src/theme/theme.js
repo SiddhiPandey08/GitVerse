@@ -1,222 +1,311 @@
 import { createTheme, alpha } from "@mui/material/styles";
 
-// Same tokens as the landing page and index.css
-const c = {
-  black: "#000000",
-  card: "#0D0D0D",
-  raised: "#161616",
-  ink: "#F4F1EA",
-  muted: "#A8A399",
-  line: "#2A2A2A",
-  blue: "#3341FF",
-  blueLight: "#8C96FF", // readable blue for text/links on black
-  mint: "#3DDC97",
-  pink: "#FF7AB8",
-  violet: "#7C3AED",
-  immersiveBackground: "#05070F",
-  immersiveBackgroundEnd: "#0B1030",
-  immersivePurple: "#8B5CF6",
-  immersiveTeal: "#2DD4BF",
-  immersiveGreen: "#4ADE80",
+/**
+ * ============================================================================
+ * KOMOREBI 4 ATMOSPHERES × DAY & NIGHT DESIGN TOKENS
+ * ============================================================================
+ */
+export const KOMOREBI_PALETTES = {
+  sakura: {
+    light: {
+      background: "#faf6f0",
+      sidebar: "#f2ece3",
+      surface: "#ffffff",
+      border: "#dfd6c9",
+      pixelBorder: "#4a403c",
+      text: "#2b2623",
+      muted: "#574e49",
+      accent: "#d9778a",
+      accentFg: "#ffffff",
+      success: "#5e8b7e",
+      warning: "#c9863c",
+      danger: "#c44d56",
+    },
+    dark: {
+      background: "#161522",
+      sidebar: "#1b1a29",
+      surface: "#1f1e2e",
+      border: "#312f47",
+      pixelBorder: "#5d587d",
+      text: "#f3efea",
+      muted: "#c5bec9",
+      accent: "#f29cb0",
+      accentFg: "#161522",
+      success: "#7fb8a6",
+      warning: "#ebae63",
+      danger: "#f0757e",
+    },
+  },
+  matcha: {
+    light: {
+      background: "#f5f6f0",
+      sidebar: "#ebede4",
+      surface: "#fcfdf9",
+      border: "#d4d9c8",
+      pixelBorder: "#344536",
+      text: "#222923",
+      muted: "#485449",
+      accent: "#4a7c59",
+      accentFg: "#ffffff",
+      success: "#c88a36",
+      warning: "#b86c39",
+      danger: "#bd4b44",
+    },
+    dark: {
+      background: "#141a16",
+      sidebar: "#18201b",
+      surface: "#1c241f",
+      border: "#2d3b32",
+      pixelBorder: "#4f6958",
+      text: "#edf2ec",
+      muted: "#b9c7ba",
+      accent: "#7bc490",
+      accentFg: "#141a16",
+      success: "#e5a952",
+      warning: "#e59a63",
+      danger: "#e8746d",
+    },
+  },
+  rainy: {
+    light: {
+      background: "#f2f5f8",
+      sidebar: "#e6ecf2",
+      surface: "#fafcff",
+      border: "#ccd6e2",
+      pixelBorder: "#314459",
+      text: "#1e2631",
+      muted: "#43556b",
+      accent: "#547294",
+      accentFg: "#ffffff",
+      success: "#49877a",
+      warning: "#c9923b",
+      danger: "#bf525e",
+    },
+    dark: {
+      background: "#121721",
+      sidebar: "#161c28",
+      surface: "#1a212e",
+      border: "#2a354a",
+      pixelBorder: "#4c6082",
+      text: "#ebf0f7",
+      muted: "#b6c3d6",
+      accent: "#7ea6d6",
+      accentFg: "#121721",
+      success: "#6ec4b2",
+      warning: "#e8b054",
+      danger: "#eb7885",
+    },
+  },
+  sunset: {
+    light: {
+      background: "#fbf4ee",
+      sidebar: "#f2e7de",
+      surface: "#fffcfa",
+      border: "#decfc3",
+      pixelBorder: "#4a3530",
+      text: "#2b211e",
+      muted: "#5c4640",
+      accent: "#c86d51",
+      accentFg: "#ffffff",
+      success: "#6d597a",
+      warning: "#c97f36",
+      danger: "#b54343",
+    },
+    dark: {
+      background: "#1a141e",
+      sidebar: "#1f1824",
+      surface: "#241c29",
+      border: "#382c40",
+      pixelBorder: "#665173",
+      text: "#f7efea",
+      muted: "#cbbbc4",
+      accent: "#eb8a6c",
+      accentFg: "#1a141e",
+      success: "#a58db5",
+      warning: "#eba357",
+      danger: "#eb7373",
+    },
+  },
 };
 
-const hard = (px, color) => `${px}px ${px}px 0 ${color}`;
+export const designTokens = KOMOREBI_PALETTES.sakura.light;
 
-const ui = "'General Sans', -apple-system, sans-serif";
-const display = "'Sharpie', sans-serif";
-const immersiveDisplay = "'Space Grotesk', 'General Sans', sans-serif";
-const hud = "'JetBrains Mono', 'Fira Code', monospace";
+/**
+ * Creates a dynamic Material UI theme matching the user's chosen
+ * Komorebi atmosphere ('sakura' | 'matcha' | 'rainy' | 'sunset')
+ * and color mode ('light' | 'dark').
+ */
+export function getKomorebiMuiTheme(atmosphere = "sakura", mode = "light") {
+  const paletteSet = KOMOREBI_PALETTES[atmosphere] || KOMOREBI_PALETTES.sakura;
+  const tokens = paletteSet[mode] || paletteSet.light;
+  const pixelShadow =
+    mode === "dark"
+      ? "2px 2px 0px rgba(7, 6, 14, 0.5)"
+      : "2px 2px 0px rgba(74, 64, 60, 0.16)";
 
-const theme = createTheme({
-  palette: {
-    mode: "dark",
-    primary: { main: c.blue, light: c.blueLight, contrastText: "#fff" },
-    secondary: { main: c.pink, contrastText: "#000" },
-    success: { main: c.mint, contrastText: "#000" },
-    info: { main: c.blueLight, contrastText: "#000" },
-    warning: { main: "#FF9F43", contrastText: "#000" },
-    error: { main: "#FF5C6C", contrastText: "#000" },
-    background: { default: c.black, paper: c.card },
-    text: { primary: c.ink, secondary: c.muted },
-    divider: c.line,
-  },
-  typography: {
-    fontFamily: ui,
-    // Sharpie is a display face: keep it to the two biggest headings
-    h1: { fontFamily: display, fontWeight: 700 },
-    h2: { fontFamily: display, fontWeight: 700 },
-    h3: { fontFamily: ui, fontWeight: 600 },
-    h4: { fontFamily: ui, fontWeight: 600 },
-    h5: { fontFamily: ui, fontWeight: 600 },
-    h6: { fontFamily: ui, fontWeight: 600 },
-    button: { textTransform: "none", fontWeight: 600 },
-    immersive: { fontFamily: immersiveDisplay },
-    hud: { fontFamily: hud, letterSpacing: "0.16em" },
-  },
-  immersive: {
-    background: `linear-gradient(135deg, ${c.immersiveBackground}, ${c.immersiveBackgroundEnd})`,
-    colors: { purple: c.immersivePurple, teal: c.immersiveTeal, green: c.immersiveGreen },
-    text: { primary: "rgba(255,255,255,.9)", secondary: "rgba(255,255,255,.6)" },
-  },
-  shape: { borderRadius: 8 },
-  components: {
-    MuiCssBaseline: {
-      styleOverrides: {
-        body: { backgroundColor: c.black },
-        "::selection": { backgroundColor: c.blue, color: "#fff" },
+  return createTheme({
+    palette: {
+      mode,
+      primary: { main: tokens.accent, contrastText: tokens.accentFg },
+      secondary: { main: tokens.success, contrastText: tokens.accentFg },
+      success: { main: tokens.success, contrastText: tokens.accentFg },
+      warning: { main: tokens.warning, contrastText: tokens.accentFg },
+      error: { main: tokens.danger, contrastText: tokens.accentFg },
+      background: {
+        default: tokens.background,
+        paper: tokens.surface,
       },
+      text: {
+        primary: tokens.text,
+        secondary: tokens.muted,
+      },
+      divider: tokens.border,
     },
-
-    // Buttons: ink border + hard shadow that presses in on hover
-    MuiButton: {
-      defaultProps: { disableElevation: true },
-      styleOverrides: {
-        root: {
-          borderRadius: 8,
-          transition: "transform .1s, box-shadow .1s, background-color .15s",
-        },
-        contained: {
-          border: `2px solid ${c.ink}`,
-          boxShadow: hard(3, c.ink),
-          "&:hover": {
-            transform: "translate(2px, 2px)",
-            boxShadow: hard(1, c.ink),
+    typography: {
+      fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+      h1: { fontFamily: "'Pixelify Sans', sans-serif", fontWeight: 700 },
+      h2: { fontFamily: "'Pixelify Sans', sans-serif", fontWeight: 700 },
+      h3: { fontFamily: "'Pixelify Sans', sans-serif", fontWeight: 600 },
+      button: { textTransform: "none", fontWeight: 600 },
+    },
+    shape: { borderRadius: 3 },
+    components: {
+      MuiCssBaseline: {
+        styleOverrides: {
+          body: {
+            backgroundColor: tokens.background,
+            color: tokens.text,
           },
-          "&.Mui-disabled": { boxShadow: "none", borderColor: c.line },
-        },
-        outlined: {
-          borderWidth: 2,
-          borderColor: c.ink,
-          color: c.ink,
-          "&:hover": {
-            borderWidth: 2,
-            borderColor: c.ink,
-            backgroundColor: c.raised,
+          "::selection": {
+            backgroundColor: tokens.accent,
+            color: tokens.accentFg,
           },
         },
       },
-    },
-    MuiIconButton: {
-      styleOverrides: { root: { "&:hover": { backgroundColor: c.raised } } },
-    },
-
-    // Surfaces: Card is the "loud" container, outlined Paper is the flat one for dense lists
-    MuiPaper: {
-      styleOverrides: {
-        root: { backgroundImage: "none" },
-        outlined: { border: `2px solid ${c.line}` },
-      },
-    },
-    MuiCard: {
-      styleOverrides: {
-        root: {
-          border: `2px solid ${c.ink}`,
-          boxShadow: hard(4, c.blue),
-          backgroundImage: "none",
-        },
-      },
-    },
-    MuiAppBar: {
-      defaultProps: { elevation: 0, color: "inherit" },
-      styleOverrides: {
-        root: {
-          backgroundColor: c.black,
-          backgroundImage: "none",
-          borderBottom: `2px solid ${c.ink}`,
-          boxShadow: "none",
-        },
-      },
-    },
-    MuiDialog: {
-      styleOverrides: {
-        paper: {
-          border: `2px solid ${c.ink}`,
-          boxShadow: hard(6, c.pink),
-          backgroundImage: "none",
-        },
-      },
-    },
-    MuiPopover: {
-      styleOverrides: {
-        paper: {
-          border: `2px solid ${c.ink}`,
-          boxShadow: hard(4, c.violet),
-          backgroundColor: c.card,
-          backgroundImage: "none",
-        },
-      },
-    },
-    MuiDivider: { styleOverrides: { root: { borderColor: c.line } } },
-
-    // Inputs
-    MuiOutlinedInput: {
-      styleOverrides: {
-        root: {
-          backgroundColor: c.card,
-          "& .MuiOutlinedInput-notchedOutline": {
-            borderColor: alpha(c.ink, 0.35),
-            borderWidth: 2,
+      MuiButton: {
+        defaultProps: { disableElevation: true },
+        styleOverrides: {
+          root: {
+            borderRadius: 3,
+            transition: "all .12s ease",
           },
-          "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: c.ink },
-          "&.Mui-focused": { boxShadow: hard(3, c.blue) },
-          "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-            borderColor: c.ink,
-            borderWidth: 2,
+          contained: {
+            border: `1.5px solid ${tokens.pixelBorder}`,
+            boxShadow: `2px 2px 0px ${tokens.pixelBorder}`,
+            "&:hover": {
+              backgroundColor: tokens.accent,
+              filter: "brightness(1.06)",
+            },
+            "&:active": {
+              transform: "translate(1.5px, 1.5px)",
+              boxShadow: "none",
+            },
+          },
+          outlined: {
+            borderWidth: "1.5px",
+            borderColor: tokens.border,
+            backgroundColor: tokens.surface,
+            color: tokens.text,
+            boxShadow: pixelShadow,
+            "&:hover": {
+              borderColor: tokens.pixelBorder,
+              backgroundColor: tokens.sidebar,
+            },
           },
         },
       },
-    },
-    MuiInputLabel: {
-      styleOverrides: { root: { "&.Mui-focused": { color: c.ink } } },
-    },
-
-    // Small stuff
-    MuiChip: {
-      styleOverrides: {
-        root: { borderRadius: 6, fontWeight: 600 },
-        outlined: { borderWidth: 2, borderColor: alpha(c.ink, 0.5) },
-      },
-    },
-    MuiTabs: {
-      styleOverrides: { indicator: { height: 3, backgroundColor: c.ink } },
-    },
-    MuiTab: {
-      styleOverrides: { root: { textTransform: "none", fontWeight: 600 } },
-    },
-    MuiTooltip: {
-      styleOverrides: {
-        tooltip: {
-          backgroundColor: c.ink,
-          color: "#000",
-          fontWeight: 600,
-          borderRadius: 6,
+      MuiPaper: {
+        styleOverrides: {
+          root: {
+            backgroundImage: "none",
+            boxShadow: pixelShadow,
+          },
+          outlined: {
+            border: `1.5px solid ${tokens.border}`,
+          },
         },
-        arrow: { color: c.ink },
+      },
+      MuiCard: {
+        styleOverrides: {
+          root: {
+            border: `1.5px solid ${tokens.border}`,
+            boxShadow: pixelShadow,
+            backgroundImage: "none",
+          },
+        },
+      },
+      MuiAppBar: {
+        defaultProps: { elevation: 0, color: "inherit" },
+        styleOverrides: {
+          root: {
+            backgroundColor: tokens.surface,
+            backgroundImage: "none",
+            borderBottom: `1.5px solid ${tokens.border}`,
+            boxShadow: "none",
+          },
+        },
+      },
+      MuiDialog: {
+        styleOverrides: {
+          paper: {
+            border: `1.5px solid ${tokens.pixelBorder}`,
+            boxShadow: `3px 3px 0px ${tokens.pixelBorder}`,
+          },
+        },
+      },
+      MuiDivider: {
+        styleOverrides: { root: { borderColor: tokens.border } },
+      },
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            backgroundColor: tokens.surface,
+            borderRadius: 3,
+            "& .MuiOutlinedInput-notchedOutline": {
+              borderColor: tokens.border,
+              borderWidth: "1.5px",
+            },
+            "&:hover .MuiOutlinedInput-notchedOutline": {
+              borderColor: tokens.accent,
+            },
+            "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+              borderColor: tokens.accent,
+              borderWidth: "1.5px",
+            },
+          },
+        },
+      },
+      MuiChip: {
+        styleOverrides: {
+          root: { borderRadius: 3, fontWeight: 600 },
+          outlined: { borderWidth: "1.5px", borderColor: tokens.border },
+        },
+      },
+      MuiTabs: {
+        styleOverrides: {
+          indicator: { height: 2, backgroundColor: tokens.accent },
+        },
+      },
+      MuiTab: {
+        styleOverrides: { root: { textTransform: "none", fontWeight: 600 } },
+      },
+      MuiLink: {
+        defaultProps: { underline: "hover" },
+        styleOverrides: { root: { color: tokens.accent } },
+      },
+      MuiSkeleton: {
+        styleOverrides: {
+          root: { backgroundColor: alpha(tokens.text, 0.08) },
+        },
+      },
+      MuiAlert: {
+        styleOverrides: {
+          root: { border: `1.5px solid ${tokens.border}`, borderRadius: 3 },
+        },
       },
     },
-    MuiLink: {
-      defaultProps: { underline: "hover" },
-      styleOverrides: { root: { color: c.blueLight, fontWeight: 500 } },
-    },
-    MuiAvatar: { styleOverrides: { root: { border: `2px solid ${c.ink}` } } },
-    MuiListItemButton: {
-      styleOverrides: {
-        root: { "&:hover, &.Mui-selected": { backgroundColor: c.raised } },
-      },
-    },
-    MuiTableCell: {
-      styleOverrides: {
-        root: { borderBottom: `1px solid ${c.line}` },
-        head: { fontWeight: 600, color: c.muted },
-      },
-    },
-    MuiSkeleton: {
-      styleOverrides: { root: { backgroundColor: alpha(c.ink, 0.08) } },
-    },
-    MuiAlert: {
-      styleOverrides: { root: { border: "2px solid currentColor" } },
-    },
-  },
-});
+  });
+}
 
-export default theme;
+const defaultTheme = getKomorebiMuiTheme("sakura", "light");
+export default defaultTheme;

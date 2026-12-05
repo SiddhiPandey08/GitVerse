@@ -4,6 +4,42 @@
 
 import Channel from "../models/channelModel.js";
 import ChatMessage from "../models/chatMessageModel.js";
+import Meeting from "../models/meetingModel.js";
+
+const meetingView = (meeting, meetingId) => ({
+  meetingId,
+  title: meeting?.title || "Meeting",
+  scheduledFor: meeting?.scheduledFor || null,
+  status: meeting?.status || "ended",
+  roomId: meeting?.roomId || null,
+  duration:
+    meeting?.startedAt && meeting?.endedAt
+      ? new Date(meeting.endedAt).getTime() -
+        new Date(meeting.startedAt).getTime()
+      : null,
+  participantCount: meeting?.participants?.length || 0,
+});
+
+export async function resolveMeetingMetadata(messages) {
+  const meetingIds = messages
+    .filter((message) => message.type === "meeting")
+    .map((message) => message.metadata?.meetingId)
+    .filter(Boolean);
+  if (!meetingIds.length) return messages;
+
+  const meetings = await Meeting.find({ _id: { $in: meetingIds } });
+  const byId = new Map(meetings.map((meeting) => [String(meeting._id), meeting]));
+  return messages.map((message) => {
+    if (message.type !== "meeting") return message;
+    const meetingId = message.metadata?.meetingId;
+    const value =
+      typeof message.toObject === "function" ? message.toObject() : message;
+    return {
+      ...value,
+      metadata: meetingView(byId.get(String(meetingId)), meetingId),
+    };
+  });
+}
 
 /**
  * Finds or creates a channel by name inside a repo.
@@ -51,7 +87,7 @@ export async function postChannelMessage(
   const msg = await ChatMessage.create({
     channel: channel._id,
     sender: senderId,
-    text: String(text).trim().slice(0, 2000),
+    text: type === "meeting" ? "" : String(text).trim().slice(0, 2000),
     type,
     metadata,
   });
@@ -71,15 +107,24 @@ export async function postChannelMessage(
     },
   };
 
+  if (type === "meeting") {
+    payload.metadata = meetingView(
+      await Meeting.findById(metadata?.meetingId),
+      metadata?.meetingId,
+    );
+  }
   io.to(`channel:${channel._id}`).emit("channel:message", payload);
 
   return msg;
 }
 
 export async function updateChannelMessageMetadata(io, messageId, metadata) {
+  const storedMetadata = metadata?.meetingId
+    ? { meetingId: metadata.meetingId }
+    : metadata;
   const msg = await ChatMessage.findByIdAndUpdate(
     messageId,
-    { $set: { metadata } },
+    { $set: { metadata: storedMetadata } },
     { new: true },
   )
     .populate("sender", "username")
@@ -89,12 +134,19 @@ export async function updateChannelMessageMetadata(io, messageId, metadata) {
     throw new Error("Chat message not found");
   }
 
+  const metadataPayload =
+    msg.type === "meeting"
+      ? meetingView(
+          await Meeting.findById(storedMetadata?.meetingId),
+          storedMetadata?.meetingId,
+        )
+      : msg.metadata;
   io.to(`channel:${msg.channel._id}`).emit("message-updated", {
     _id: msg._id,
     channel: msg.channel._id,
     text: msg.text,
     type: msg.type,
-    metadata: msg.metadata,
+    metadata: metadataPayload,
     createdAt: msg.createdAt,
     sender: msg.sender,
   });

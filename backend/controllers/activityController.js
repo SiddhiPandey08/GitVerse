@@ -3,6 +3,7 @@ import Issue from "../models/issueModel.js";
 import mongoose from "mongoose";
 import Commit from "../models/commitModel.js";
 import { getRepoAccess } from "../utils/repoAccess.js";
+import { handleControllerError } from "../utils/handleControllerError.js";
 
 const dateGroup = {
   $group: {
@@ -81,7 +82,7 @@ export const getUserActivity = async (req, res) => {
       ]),
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "activityController");
   }
 };
 
@@ -121,6 +122,6 @@ export const getRepositoryActivity = async (req, res) => {
       ]),
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "activityController");
   }
 };

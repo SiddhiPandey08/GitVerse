@@ -3,6 +3,7 @@
 
 import Repository from "../models/repoModel.js";
 import { getRepoAccess, sameId } from "../utils/repoAccess.js";
+import { handleControllerError } from "../utils/handleControllerError.js";
 
 // Confirms the authenticated user is the OWNER of the repo in :repoId.
 // Used on delete, toggle-visibility, and collaborator-management routes
@@ -27,7 +28,7 @@ export const authorizeRepoOwner = async (req, res, next) => {
     req.repo = repo; // pass along so the controller doesn't need to refetch
     next();
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "authorizeMiddleware");
   }
 };
 
@@ -55,6 +56,6 @@ export const authorizeRepoWriter = async (req, res, next) => {
     req.repo = access.repo; // saves the controller from doing another DB hit
     next();
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "authorizeMiddleware");
   }
 };

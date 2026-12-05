@@ -1,128 +1,271 @@
-// RepositoryDetails.jsx — main repository view featuring Code, Issues, Chat, and Collaborators tabs.
-// Talks to: api/repositories.js, RepoFiles.jsx, CommitHistory.jsx, RepoChat.jsx, RepoIssues.jsx, RepoCollaborators.jsx.
+// RepositoryDetails.jsx — Redesigned Komorebi-style repository detail view.
+// Tabs: Code | Commits | Issues | Channels | Collaborators
+// "Channels" merges Chat + Meetings (Discord-style with TEXT CHANNELS + VOICE & MEETINGS sidebar).
 
 import { useEffect, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
-import { deleteRepository, toggleStar, toggleVisibility } from "../../api/repositories";
+import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
+import {
+  deleteRepository,
+  toggleStar,
+  toggleVisibility,
+  updateRepositoryDescription,
+} from "../../api/repositories";
+import { createIssue } from "../../api/issues";
 import Navbar from "../navbar/Navbar";
 import CommitHistory from "./CommitHistory";
 import RepoFiles from "./RepoFiles";
-import RepoReadme from "./RepoReadme";
-import RepoChat from "./RepoChat";
+import RepoAbout from "./RepoAbout";
 import RepoIssues from "../issue/RepoIssues";
 import RepoCollaborators from "./RepoCollaborators";
-import { VideoCamera } from "@phosphor-icons/react";
-import client from "../../api/client";
-import { Box, Typography, Chip, Button, Snackbar } from "@mui/material";
-import { VisibilityIcon, DeleteIcon, StarIcon, StarBorderIcon } from "../common/icons";
+import DiscordChannels from "./DiscordChannels";
 import useRepository from "../../hooks/useRepository";
 import useCommits from "../../hooks/useCommits";
+import useRepoMeetingContext from "../../hooks/useRepoMeetingContext";
+import useCollabRequests from "../../hooks/useCollabRequests";
 import LoadingState from "../common/LoadingState";
 import ErrorState from "../common/ErrorState";
+import { REPO_TABS, VALID_REPO_TABS } from "../shared/navConfig";
+import PixelIcon from "../shared/PixelIcons";
+
+function InitialsAvatar({ username, size = 28 }) {
+  return (
+    <div
+      className="repo-header-avatar"
+      style={{
+        width: size,
+        height: size,
+      }}
+    >
+      {(username || "?")[0].toUpperCase()}
+    </div>
+  );
+}
+
+function languagesFromFiles(files = []) {
+  const names = {
+    js: "JavaScript",
+    jsx: "JavaScript",
+    ts: "TypeScript",
+    tsx: "TypeScript",
+    java: "Java",
+    py: "Python",
+    css: "CSS",
+    scss: "CSS",
+    html: "HTML",
+    go: "Go",
+    rs: "Rust",
+    rb: "Ruby",
+    md: "Markdown",
+    json: "JSON",
+  };
+  const totals = new Map();
+  for (const file of files) {
+    const path = typeof file === "string" ? file : file.path || file.name || "";
+    const extension = path.split("/").pop().split(".").pop().toLowerCase();
+    const language = names[extension] || "Other";
+    totals.set(language, (totals.get(language) || 0) + 1);
+  }
+  const count = [...totals.values()].reduce((sum, value) => sum + value, 0);
+  return [...totals]
+    .map(([name, value]) => ({
+      name,
+      percent: count ? Math.round((value / count) * 1000) / 10 : 0,
+    }))
+    .sort((a, b) => b.percent - a.percent);
+}
 
 export default function RepositoryDetails() {
-  const { repoId, id } = useParams();
-  const activeId = repoId || id;
+  const { repoId, tab } = useParams();
+  const activeId = repoId;
   const navigate = useNavigate();
+  const location = useLocation();
+  const repoBasePath = `/repositories/${activeId}`;
 
-  const { data: repo, loading, error, reload } = useRepository(activeId);
+  const { data: repoData, loading, error, reload } = useRepository(activeId);
   const commitsState = useCommits(activeId);
   const [repoOverride, setRepoOverride] = useState(null);
   const [toggling, setToggling] = useState(false);
   const [isStarred, setIsStarred] = useState(false);
   const [starring, setStarring] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [savingDescription, setSavingDescription] = useState(false);
+  const [requestingCollaboration, setRequestingCollaboration] = useState(false);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
-  const [repoTab, setRepoTab] = useState("code"); // "code" | "issues" | "chat" | "collaborators"
-  
-  const displayedRepo = repoOverride || repo;
+  const displayedRepo = repoOverride || repoData;
+  const {
+    isOwner,
+    canWrite,
+    liveMeeting,
+    onMeetingStart: handleStartCall,
+    callLoading,
+    meetingError,
+  } = useRepoMeetingContext(activeId, displayedRepo);
+  const isCollaborator = canWrite && !isOwner;
   const currentUserId = localStorage.getItem("userId");
-  const isOwner =
-    displayedRepo?.role === "owner" ||
-    String(displayedRepo?.owner?._id || displayedRepo?.owner) === currentUserId;
+  const collabRequestState = useCollabRequests(activeId, isOwner, currentUserId);
+
+  const [repoTab, setRepoTab] = useState(() =>
+    VALID_REPO_TABS.includes(tab) ? tab : "code",
+  );
+  useEffect(() => {
+    if (tab && VALID_REPO_TABS.includes(tab)) setRepoTab(tab);
+  }, [tab]);
+
+  const handleTabChange = (tabId) => {
+    setRepoTab(tabId);
+    navigate(`/repositories/${activeId}/${tabId}`, { replace: true });
+  };
+
+  const requestedPath = new URLSearchParams(location.search).get("path") || "";
+  const requestedSnapshot = new URLSearchParams(location.search).get("snapshot");
+  const selectedSnapshot =
+    commitsState?.commits?.find((commit) =>
+      [commit._id, commit.hash].some(
+        (value) => String(value || "") === requestedSnapshot,
+      ),
+    ) ||
+    commitsState?.commits?.find((commit) => commit.isHead) ||
+    [...(commitsState?.commits || [])].reverse()[0];
+  const aboutFiles = Array.isArray(selectedSnapshot?.snapshotFiles)
+    ? selectedSnapshot.snapshotFiles
+    : displayedRepo?.files || [];
+  const isFileView =
+    Boolean(requestedPath) &&
+    aboutFiles.some((file) => {
+      const path = typeof file === "string" ? file : file.path || file.name || "";
+      return path === requestedPath;
+    });
+  const aboutLanguages = displayedRepo?.languages?.length
+    ? displayedRepo.languages
+    : languagesFromFiles(aboutFiles);
+  useEffect(() => {
+    setIsStarred(Boolean(repoData?.isStarred || repoData?.starred));
+  }, [repoData]);
 
   useEffect(() => {
-    setIsStarred(Boolean(repo?.isStarred || repo?.starred));
-  }, [repo]);
+    if (activeId) localStorage.setItem("gitv_last_repo", activeId);
+  }, [activeId]);
 
-  // Toggle repository public / private visibility (owner only).
+  useEffect(() => {
+    if (collabRequestState.revision > 0) reload();
+  }, [collabRequestState.revision, reload]);
+
+  const mergeRepoOverride = (updated) => {
+    setRepoOverride((current) => ({
+      ...repoData,
+      ...current,
+      ...updated,
+      owner: current?.owner || repoData?.owner,
+      collaborators: current?.collaborators || repoData?.collaborators,
+      role: current?.role || repoData?.role,
+    }));
+  };
+
+  // Dismiss notice after 3s
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), 3000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
   const handleToggleVisibility = async () => {
-    if (!repo || !activeId) return;
-
+    if (!activeId) return;
     setToggling(true);
     try {
       const response = await toggleVisibility(activeId);
-
-      if (response.data && response.data.updatedRepo) {
-        setRepoOverride(response.data.updatedRepo);
-      } else if (response.data) {
-        setRepoOverride(response.data);
-      }
-      setNotice("Repository visibility updated.");
+      if (response.data?.updatedRepo) mergeRepoOverride(response.data.updatedRepo);
+      else if (response.data) mergeRepoOverride(response.data);
+      setNotice("Visibility updated.");
     } catch (err) {
-      console.error("Error toggling visibility:", err.response?.data || err.message);
+      setActionError(err.response?.data?.message || "Failed to update visibility.");
     } finally {
       setToggling(false);
     }
   };
 
-  // Toggle star / unstar for current user.
   const handleStarToggle = async () => {
     if (!activeId || starring) return;
-
     setStarring(true);
-    const previousState = isStarred;
-    setIsStarred(!previousState);
-
+    const prev = isStarred;
+    setIsStarred(!prev);
     try {
       const response = await toggleStar(activeId);
-
-      if (response.data && response.data.updatedRepo) {
-        setRepoOverride(response.data.updatedRepo);
-        setIsStarred(
-          Boolean(
-            response.data.updatedRepo.isStarred || response.data.updatedRepo.starred,
-          ),
-        );
-        setNotice(
-          response.data.updatedRepo.isStarred
-            ? "Repository starred."
-            : "Repository unstarred.",
-        );
+      if (response.data?.updatedRepo) {
+        mergeRepoOverride(response.data.updatedRepo);
+        setIsStarred(Boolean(response.data.updatedRepo.isStarred));
+        setNotice(response.data.updatedRepo.isStarred ? "Starred" : "Unstarred");
       }
-    } catch (err) {
-      console.error("Error toggling star status:", err.response?.data || err.message);
-      setIsStarred(previousState);
+    } catch (error) {
+      setIsStarred(prev);
+      setActionError(error.response?.data?.message || "Failed to update star.");
     } finally {
       setStarring(false);
     }
   };
 
-  // Navigates into the WebRTC video meeting room.
-  const handleStartCall = () => {
-    client
-      .post("/meetings/history", { meeting_code: `repo-${activeId}` })
-      .catch(() => {});
-    navigate(`/meet/repo-${activeId}`);
+  const handleEditDescription = async () => {
+    const description = window.prompt(
+      "Edit repository description (500 characters max):",
+      displayedRepo?.description || "",
+    );
+    if (description === null || !activeId) return;
+    setSavingDescription(true);
+    setActionError("");
+    try {
+      const { data } = await updateRepositoryDescription(activeId, description);
+      mergeRepoOverride(data.updatedRepo || data);
+      setNotice("Description updated.");
+    } catch (error) {
+      setActionError(error.response?.data?.message || "Failed to update description.");
+    } finally {
+      setSavingDescription(false);
+    }
   };
 
-  // Deletes repository (owner only).
-  const handleDeleteRepo = async () => {
-    const confirmDelete = window.confirm(
-      `Are you sure you want to delete "${displayedRepo?.name}"? This action cannot be undone.`,
-    );
-    if (!confirmDelete || !activeId) return;
+  const handleRequestCollaboration = async () => {
+    if (collabRequestState.myRequest) return;
+    if (!activeId || requestingCollaboration) return;
+    setRequestingCollaboration(true);
+    setActionError("");
+    try {
+      await createIssue({
+        repository: activeId,
+        title: `Request collaboration: ${displayedRepo?.name}`,
+        description: `I would like to collaborate on ${displayedRepo?.name}.`,
+        requestCollaboration: true,
+      });
+      await collabRequestState.refreshRequests();
+      setNotice("Collaboration request sent.");
+    } catch (error) {
+      setActionError(
+        error.response?.data?.message || "Couldn't send the collaboration request.",
+      );
+    } finally {
+      setRequestingCollaboration(false);
+    }
+  };
 
+  const copyCloneCommand = async () => {
+    const command = `gitv clone ${displayedRepo?.name}`;
+    try {
+      await navigator.clipboard.writeText(command);
+      setNotice(`Copied: ${command}`);
+    } catch {
+      setActionError("Couldn't copy the clone command.");
+    }
+  };
+
+  const handleDeleteRepo = async () => {
+    if (!window.confirm(`Delete "${displayedRepo?.name}"? This cannot be undone.`))
+      return;
+    if (!activeId) return;
     setDeleting(true);
     try {
       await deleteRepository(activeId);
-      navigate("/dashboard", {
-        state: { message: "Repository deleted successfully." },
-      });
+      navigate("/dashboard", { state: { message: "Repository deleted." } });
     } catch (err) {
-      console.error("Error deleting repository:", err);
-      setActionError(err.response?.data?.message || "Failed to delete repository.");
+      setActionError(err.response?.data?.message || "Failed to delete.");
     } finally {
       setDeleting(false);
     }
@@ -130,302 +273,440 @@ export default function RepositoryDetails() {
 
   const isPublic = displayedRepo?.visibility === true;
 
-  const getVisibilityLabel = () => {
-    return isPublic ? "Public" : "Private";
-  };
-
-  if (loading) {
+  if (loading)
     return (
-      <Box
-        sx={{
-          minHeight: "100vh",
-          backgroundColor: "#0d1117",
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <LoadingState message="Loading repository..." />
-      </Box>
+      <div className="komorebi-shell min-h-screen flex items-center justify-center">
+        <LoadingState message="Loading repository…" />
+      </div>
     );
-  }
 
-  if (error || !repo) {
+  if (error || !repoData)
     return (
-      <Box sx={{ minHeight: "100vh", backgroundColor: "#0d1117", color: "#f0f6fc" }}>
+      <div className="komorebi-shell">
         <Navbar />
-        <Box sx={{ maxWidth: 760, mx: "auto", px: 3, py: 8 }}>
+        <div style={{ maxWidth: 760, margin: "0 auto", padding: "32px 24px" }}>
           <ErrorState message={error || "Repository not found."} onRetry={reload} />
-        </Box>
-      </Box>
+        </div>
+      </div>
     );
-  }
 
-  const tabs = [
-    { id: "code", label: "📁 Code" },
-    { id: "issues", label: "⚠️ Issues" },
-    { id: "chat", label: "💬 Chat" },
-    { id: "collaborators", label: "👥 Collaborators" },
-  ];
+  // Count commits for tab badge
+  const commitCount = commitsState?.commits?.length ?? 0;
+
+  const tabs = REPO_TABS.map((t) => {
+    let badge = null;
+    let badgeColor = null;
+    if (t.id === "commits") badge = commitCount || null;
+    else if (t.id === "issues") badge = displayedRepo?.openIssuesCount || null;
+    else if (t.id === "channels") {
+      badge = liveMeeting ? "●" : null;
+      badgeColor = "var(--accent-secondary)";
+    } else if (t.id === "collaborators") {
+      badge =
+        displayedRepo?.acceptedCollaboratorCount ??
+        displayedRepo?.collaborators?.filter(
+          (collaborator) => collaborator?.role === "collaborator",
+        ).length ??
+        0;
+    }
+    return {
+      ...t,
+      badge,
+      badgeColor,
+      pendingCount:
+        t.id === "collaborators" && isOwner
+          ? collabRequestState.pendingRequests.length
+          : 0,
+    };
+  });
 
   return (
-    <Box sx={{ minHeight: "100vh", backgroundColor: "#0d1117", color: "#f0f6fc" }}>
+    <div className="komorebi-shell">
       <Navbar />
 
-      <Box sx={{ maxWidth: "1280px", mx: "auto", px: { xs: 2, md: 3 }, py: 4 }}>
-        {/* Header Section */}
-        <Box
-          sx={{
+      {/* ── Repo Header ─────────────────────────────────────────────── */}
+      <div
+        className="repo-page-header"
+        style={{
+          borderBottom: "1.5px solid var(--border-hairline)",
+          background: "var(--bg-sidebar)",
+          padding: "12px 24px",
+        }}
+      >
+        {/* Breadcrumb */}
+        <div
+          style={{
+            fontSize: 12,
+            color: "var(--text-muted)",
+            marginBottom: 10,
+            fontFamily: "JetBrains Mono, monospace",
+          }}
+        >
+          <Link
+            to="/dashboard"
+            style={{ color: "var(--accent-primary)", textDecoration: "none" }}
+          >
+            ← Repositories
+          </Link>
+          <span style={{ margin: "0 6px" }}>·</span>
+          <span style={{ color: "var(--accent-primary)", fontWeight: 700 }}>
+            GitVerse
+          </span>
+          <span style={{ margin: "0 4px" }}>/</span>
+          <span>{displayedRepo?.owner?.username || "owner"}</span>
+          <span style={{ margin: "0 4px" }}>/</span>
+          <strong style={{ color: "var(--text-primary)" }}>
+            {displayedRepo?.name}
+          </strong>
+        </div>
+
+        {/* Title row */}
+        <div
+          style={{
             display: "flex",
             flexWrap: "wrap",
+            alignItems: "flex-start",
             justifyContent: "space-between",
-            alignItems: "center",
-            mb: 3,
-            gap: 2,
+            gap: 12,
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-            <Typography
-              variant="h6"
-              sx={{
-                color: "#58a6ff",
-                fontWeight: 500,
-                minWidth: 0,
-                overflowWrap: "anywhere",
-              }}
-            >
-              <Link
-                to={`/users/${displayedRepo?.owner?._id}`}
-                style={{ color: "inherit", textDecoration: "none" }}
-              >
-                {displayedRepo?.owner?.username || "Owner"}
-              </Link>{" "}
-              /{" "}
-              <span style={{ fontWeight: 700 }}>
-                {displayedRepo?.name || "Repository"}
-              </span>
-            </Typography>
-
-            <Chip
-              label={getVisibilityLabel()}
-              size="small"
-              sx={{
-                height: "22px",
-                fontSize: "12px",
-                fontWeight: 500,
-                color: isPublic ? "#8b949e" : "#e3b341",
-                backgroundColor: "transparent",
-                border: `1px solid ${isPublic ? "#30363d" : "#e3b341"}`,
-                borderRadius: "12px",
-              }}
-            />
-
-            {displayedRepo?.role && (
-              <Chip
-                label={displayedRepo.role}
-                size="small"
-                sx={{
-                  height: "22px",
-                  fontSize: "11px",
-                  fontWeight: 600,
-                  textTransform: "capitalize",
-                  color:
-                    displayedRepo.role === "owner"
-                      ? "#3fb950"
-                      : displayedRepo.role === "collaborator"
-                      ? "#58a6ff"
-                      : "#8b949e",
-                  backgroundColor: "rgba(48, 54, 61, 0.4)",
-                  border: "1px solid #30363d",
-                  borderRadius: "12px",
-                }}
-              />
-            )}
-          </Box>
-
-          <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-            <Button
-              variant="outlined"
-              size="small"
-              onClick={handleStartCall}
-              startIcon={<VideoCamera size={16} />}
-              sx={{
-                color: "#c9d1d9",
-                borderColor: "#30363d",
-                textTransform: "none",
-                backgroundColor: "#21262d",
-                "&:hover": { backgroundColor: "#30363d" },
-              }}
-            >
-              Start call
-            </Button>
-
-            <Button
-              variant="outlined"
-              size="small"
-              disabled={starring}
-              onClick={handleStarToggle}
-              startIcon={
-                isStarred ? <StarIcon sx={{ color: "#e3b341" }} /> : <StarBorderIcon />
-              }
-              sx={{
-                color: isStarred ? "#e3b341" : "#c9d1d9",
-                borderColor: "#30363d",
-                textTransform: "none",
-                backgroundColor: "#21262d",
-                "&:hover": { backgroundColor: "#30363d" },
-              }}
-            >
-              {isStarred ? "Starred" : "Star"}
-            </Button>
-          </Box>
-        </Box>
-
-        {/* Repository Content Grid */}
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1fr) 300px" },
-            gap: 3,
-          }}
-        >
-          <Box>
-            {/* Control Bar (Owner operations) */}
-            {isOwner && (
-              <Box
-                sx={{
-                  display: "flex",
-                  justifyContent: { xs: "stretch", sm: "flex-end" },
-                  flexWrap: "wrap",
-                  gap: 1.5,
-                  mb: 2,
-                }}
-              >
-                <Button
-                  variant="outlined"
-                  size="small"
-                  disabled={toggling}
-                  onClick={handleToggleVisibility}
-                  startIcon={<VisibilityIcon />}
-                  sx={{
-                    color: "#c9d1d9",
-                    borderColor: "#30363d",
-                    textTransform: "none",
-                    backgroundColor: "#21262d",
-                    "&:hover": { backgroundColor: "#30363d" },
-                  }}
-                >
-                  {toggling ? "Updating..." : "Toggle Visibility"}
-                </Button>
-                <Button
-                  variant="outlined"
-                  size="small"
-                  color="error"
-                  disabled={deleting}
-                  onClick={handleDeleteRepo}
-                  startIcon={<DeleteIcon />}
-                  sx={{
-                    textTransform: "none",
-                    backgroundColor: "#21262d",
-                    "&:hover": { backgroundColor: "rgba(248,81,73,0.1)" },
-                  }}
-                >
-                  {deleting ? "Deleting..." : "Delete Repo"}
-                </Button>
-              </Box>
-            )}
-
-            <Snackbar
-              open={Boolean(notice)}
-              autoHideDuration={4000}
-              onClose={() => setNotice("")}
-              message={notice}
-            />
-            {actionError && <ErrorState message={actionError} />}
-
-            {/* Navigation Tabs */}
-            <Box
-              sx={{
+          <div>
+            <div
+              style={{
                 display: "flex",
-                borderBottom: "1px solid #30363d",
-                mb: 2.5,
-                gap: 1,
-                overflowX: "auto",
+                alignItems: "center",
+                gap: 10,
+                flexWrap: "wrap",
               }}
             >
-              {tabs.map((tab) => (
-                <Box
-                  key={tab.id}
-                  onClick={() => setRepoTab(tab.id)}
-                  sx={{
-                    px: 2,
-                    py: 1,
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    color: repoTab === tab.id ? "#f0f6fc" : "#8b949e",
-                    borderBottom: repoTab === tab.id ? "2px solid #f78166" : "2px solid transparent",
-                    mb: "-1px",
-                    transition: "color 0.15s, border-color 0.15s",
-                    userSelect: "none",
-                    whiteSpace: "nowrap",
-                    "&:hover": { color: "#f0f6fc" },
+              <InitialsAvatar username={displayedRepo?.owner?.username} size={32} />
+              <h2
+                style={{
+                  margin: 0,
+                  fontSize: 22,
+                  fontWeight: 700,
+                  color: "var(--text-primary)",
+                  fontFamily: "Pixelify Sans, sans-serif",
+                }}
+              >
+                <Link
+                  to={`/users/${displayedRepo?.owner?._id}`}
+                  style={{
+                    color: "var(--accent-primary)",
+                    textDecoration: "none",
+                    fontWeight: 500,
+                    fontSize: 18,
                   }}
                 >
-                  {tab.label}
-                </Box>
-              ))}
-            </Box>
+                  {displayedRepo?.owner?.username || "owner"}
+                </Link>
+                <span style={{ color: "var(--text-muted)", margin: "0 6px" }}>/</span>
+                {displayedRepo?.name}
+              </h2>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 600,
+                  padding: "2px 8px",
+                  borderRadius: 3,
+                  border: "1px solid var(--border-hairline)",
+                  color: "var(--text-muted)",
+                  fontFamily: "JetBrains Mono, monospace",
+                }}
+              >
+                {isPublic ? "Public" : "Private"}
+              </span>
+              {displayedRepo?.role && (
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: "2px 8px",
+                    borderRadius: 3,
+                    background: "var(--accent-primary-soft)",
+                    color: "var(--accent-primary)",
+                    border: "1px solid var(--accent-primary)",
+                    textTransform: "capitalize",
+                  }}
+                >
+                  {displayedRepo.role}
+                </span>
+              )}
+            </div>
+          </div>
 
-            {/* Tab: Code */}
-            {repoTab === "code" && (
-              <>
-                <RepoFiles repoId={activeId} commitsState={commitsState} />
-                <CommitHistory
-                  repoId={activeId}
-                  commitsState={commitsState}
-                  isOwner={isOwner}
-                />
-                <RepoReadme
-                  repoId={activeId}
-                  name={displayedRepo?.name}
-                  description={displayedRepo?.description}
-                  commitsState={commitsState}
-                />
-              </>
+          {/* Action buttons */}
+          <div
+            style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
+          >
+            <div style={{ display: "flex", gap: 4 }}>
+              <code
+                style={{
+                  fontFamily: "JetBrains Mono, monospace",
+                  fontSize: 12,
+                  padding: "6px 9px",
+                  border: "1.5px solid var(--border-hairline)",
+                  borderRadius: 3,
+                  background: "var(--bg-surface)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                gitv clone {displayedRepo?.name}
+              </code>
+              <button
+                type="button"
+                onClick={copyCloneCommand}
+                aria-label="Copy clone command"
+                title="Copy clone command"
+                className="btn px-2 py-1 text-xs"
+              >
+                Copy
+              </button>
+            </div>
+
+            {liveMeeting && (
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: "var(--accent-secondary)",
+                  padding: "4px 10px",
+                  border: "1px solid var(--accent-secondary)",
+                  borderRadius: 3,
+                  background: "var(--accent-secondary-soft)",
+                }}
+              >
+                ● Live
+              </span>
             )}
 
-            {/* Tab: Issues */}
-            {repoTab === "issues" && (
-              <RepoIssues
-                repoId={activeId}
+            {(canWrite || liveMeeting) && (
+              <button
+                onClick={handleStartCall}
+                disabled={callLoading}
+                className={`${liveMeeting ? "btn-success" : "btn-secondary"} px-3 py-1 text-xs`}
+              >
+                <PixelIcon name="camera" />
+                {callLoading ? "Starting…" : liveMeeting ? "Join call" : "Start Call"}
+              </button>
+            )}
+
+            <button
+              onClick={handleStarToggle}
+              disabled={starring}
+              className="btn px-3 py-1 text-xs"
+            >
+              <PixelIcon name="star" size={14} fill={isStarred ? "yellow" : ""} />
+              {displayedRepo?.starCount ?? displayedRepo?.stars ?? 0}
+            </button>
+
+            {isOwner && (
+              <button
+                onClick={handleToggleVisibility}
+                disabled={toggling}
+                className="btn px-3 py-1 text-xs"
+              >
+                {toggling ? "Updating…" : isPublic ? "Make Private" : "Make Public"}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Error / notice strip */}
+        {(actionError || meetingError) && (
+          <div
+            style={{
+              marginTop: 10,
+              padding: "6px 12px",
+              background: "var(--accent-primary-soft)",
+              color: "var(--accent-primary)",
+              borderRadius: 3,
+              fontSize: 12,
+            }}
+          >
+            {actionError || meetingError}{" "}
+            <button
+              onClick={() => setActionError("")}
+              className="btn-ghost"
+              style={{ marginLeft: 8 }}
+            >
+              <PixelIcon name="close" />
+            </button>
+          </div>
+        )}
+
+        {/* ── Tab bar ─────────────────────────────────────────────── */}
+        <div
+          style={{
+            display: "flex",
+            gap: 0,
+            marginTop: 14,
+            borderBottom: "none",
+            overflowX: "auto",
+          }}
+        >
+          {tabs.map((t) => {
+            const active = repoTab === t.id;
+            return (
+              <button
+                key={t.id}
+                onClick={() => handleTabChange(t.id)}
+                className={`repo-tab${active ? " repo-tab-active" : ""}`}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "7px 16px",
+                  fontSize: 13,
+                  fontWeight: active ? 700 : 500,
+                  background: "transparent",
+                  border: "none",
+                  borderBottom: active
+                    ? "2px solid var(--accent-primary)"
+                    : "2px solid transparent",
+                  color: active ? "var(--text-primary)" : "var(--text-muted)",
+                  cursor: "pointer",
+                  whiteSpace: "nowrap",
+                  transition: "color 0.12s, border-color 0.12s",
+                }}
+              >
+                <PixelIcon name={t.icon} />
+                {t.label}
+                {t.badge != null && (
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: "1px 6px",
+                      borderRadius: 3,
+                      background: active
+                        ? "var(--accent-primary-soft)"
+                        : "var(--bg-subtle)",
+                      color:
+                        t.badgeColor ||
+                        (active ? "var(--accent-primary)" : "var(--text-muted)"),
+                      fontFamily: "JetBrains Mono, monospace",
+                    }}
+                  >
+                    {t.badge}
+                    {t.pendingCount > 0 && ` · ${t.pendingCount} pending`}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── Tab content ──────────────────────────────────────────────── */}
+      <div
+        className={`repo-tab-content${repoTab === "code" && isFileView ? " is-file-view" : ""}`}
+      >
+        {/* Code tab */}
+        {repoTab === "code" && (
+          <div className="repo-code-layout">
+            <RepoFiles
+              repoId={activeId}
+              repoData={displayedRepo}
+              commitsState={commitsState}
+              canWrite={canWrite}
+            />
+            {!isFileView && (
+              <RepoAbout
+                repo={displayedRepo}
+                commitsHref={`${repoBasePath}/commits`}
+                languages={aboutLanguages}
+                commits={commitsState?.commits || []}
                 isOwner={isOwner}
-                currentUserId={currentUserId}
+                isCollaborator={isCollaborator}
+                isPublic={isPublic}
+                onEditDescription={handleEditDescription}
+                onDelete={handleDeleteRepo}
+                onRequestCollaboration={handleRequestCollaboration}
+                requestPending={Boolean(collabRequestState.myRequest)}
+                savingDescription={savingDescription}
+                deleting={deleting}
+                requestingCollaboration={requestingCollaboration}
               />
             )}
+          </div>
+        )}
 
-            {/* Tab: Chat */}
-            {repoTab === "chat" && (
-              <RepoChat repoId={activeId} isOwner={isOwner} />
-            )}
+        {/* Commits tab */}
+        {repoTab === "commits" && (
+          <div style={{ padding: "20px 0" }}>
+            <CommitHistory
+              repoId={activeId}
+              commitsState={commitsState}
+              isOwner={isOwner}
+            />
+          </div>
+        )}
 
-            {/* Tab: Collaborators */}
-            {repoTab === "collaborators" && (
-              <RepoCollaborators repoId={activeId} isOwner={isOwner} />
-            )}
-          </Box>
+        {/* Issues tab */}
+        {repoTab === "issues" && (
+          <div style={{ padding: "20px 0" }}>
+            <RepoIssues
+              repoId={activeId}
+              isOwner={isOwner}
+              canWrite={canWrite}
+              currentUserId={currentUserId}
+              collabRequestState={collabRequestState}
+            />
+          </div>
+        )}
 
-          {/* Sidebar */}
-          <Box>
-            <Typography sx={{ fontWeight: 600, fontSize: "14px", mb: 1 }}>
-              About
-            </Typography>
-            <Typography sx={{ color: "#8b949e", fontSize: "14px" }}>
-              {displayedRepo?.description || "No description provided."}
-            </Typography>
-          </Box>
-        </Box>
-      </Box>
-    </Box>
+        {/* Channels tab — Discord-style combining Chat + Meetings */}
+        {repoTab === "channels" && (
+          <DiscordChannels
+            repoId={activeId}
+            isOwner={isOwner}
+            canWrite={canWrite}
+            liveMeeting={liveMeeting}
+            onMeetingStart={handleStartCall}
+            callLoading={callLoading}
+          />
+        )}
+
+        {/* Collaborators tab */}
+        {repoTab === "collaborators" && (
+          <div style={{ padding: "20px 0" }}>
+            <RepoCollaborators
+              repoId={activeId}
+              isOwner={isOwner}
+              collabRequestState={collabRequestState}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Toast notification */}
+      {notice && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: 20,
+            right: 20,
+            zIndex: 50,
+            padding: "10px 16px",
+            borderRadius: 3,
+            background: "var(--bg-surface)",
+            border: "1.5px solid var(--border-hairline)",
+            boxShadow: "var(--shadow-pixel)",
+            fontSize: 12,
+            fontWeight: 500,
+            color: "var(--text-primary)",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <span style={{ color: "var(--accent-primary)", fontFamily: "Pixelify Sans" }}>
+            ✿
+          </span>
+          {notice}
+        </div>
+      )}
+    </div>
   );
 }

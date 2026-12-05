@@ -6,6 +6,7 @@ import Issue from "../models/issueModel.js";
 import Repository from "../models/repoModel.js";
 import { getRepoAccess, sameId } from "../utils/repoAccess.js";
 import { postChannelMessage } from "../utils/chatHelpers.js";
+import { handleControllerError } from "../utils/handleControllerError.js";
 
 // Creates a new issue on a repo.
 // Only users who have at least viewer access (i.e. getRepoAccess is non-null)
@@ -22,6 +23,12 @@ export const createIssue = async (req, res) => {
     const access = await getRepoAccess(repository, req.user);
     if (!access) {
       return res.status(404).json({ message: "Repository not found" });
+    }
+
+    if (requestCollaboration && access.canPush) {
+      return res.status(409).json({
+        message: "You already have collaborator access to this repository",
+      });
     }
 
     if (
@@ -58,10 +65,18 @@ export const createIssue = async (req, res) => {
       throw error;
     }
 
+    const io = req.app.get("io");
+    if (result.requestCollaboration && io) {
+      io.to(`repo:${repository}`).emit("collaboration:updated", {
+        repoId: String(repository),
+        requestId: String(result._id),
+        status: "pending",
+      });
+    }
+
     // Post an automated message to #collab-requests so the team can see new issues.
     // We get the io instance from app.set("io", io) in server.js.
     try {
-      const io = req.app.get("io");
       if (io) {
         const collabNote = result.requestCollaboration
           ? " (is requesting collaborator access)"
@@ -81,7 +96,7 @@ export const createIssue = async (req, res) => {
 
     res.status(201).json({ message: "Issue created successfully", result });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "issueControllers");
   }
 };
 
@@ -106,7 +121,7 @@ export const getAllIssues = async (req, res) => {
     }
     res.status(200).json(issues);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "issueControllers");
   }
 };
 
@@ -123,7 +138,7 @@ export const getIssueById = async (req, res) => {
     }
     res.json(issue);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "issueControllers");
   }
 };
 
@@ -178,7 +193,7 @@ export const updateIssueById = async (req, res) => {
     );
     res.json({ issue: updated, message: "Issue updated" });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "issueControllers");
   }
 };
 
@@ -207,7 +222,7 @@ export const deleteIssueById = async (req, res) => {
     await Issue.findByIdAndDelete(id);
     res.json({ message: "Issue deleted" });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "issueControllers");
   }
 };
 
@@ -251,9 +266,17 @@ export const grantCollaborator = async (req, res) => {
     issue.status = "approved";
     await issue.save();
 
+    const io = req.app.get("io");
+    if (io) {
+      io.to(`repo:${issue.repository}`).emit("collaboration:updated", {
+        repoId: String(issue.repository),
+        requestId: String(issue._id),
+        status: "approved",
+      });
+    }
+
     // Announce the grant in #collab-requests.
     try {
-      const io = req.app.get("io");
       if (io) {
         await postChannelMessage(
           io,
@@ -273,7 +296,7 @@ export const grantCollaborator = async (req, res) => {
       repo,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "issueControllers");
   }
 };
 
@@ -309,6 +332,11 @@ export const rejectCollaborationRequest = async (req, res) => {
 
     const io = req.app.get("io");
     if (io) {
+      io.to(`repo:${issue.repository}`).emit("collaboration:updated", {
+        repoId: String(issue.repository),
+        requestId: String(issue._id),
+        status: "rejected",
+      });
       await postChannelMessage(
         io,
         String(issue.repository),
@@ -321,7 +349,7 @@ export const rejectCollaborationRequest = async (req, res) => {
 
     res.json({ message: "Collaboration request rejected", issue });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "issueControllers");
   }
 };
 
@@ -356,6 +384,6 @@ export const listCollaborationRequests = async (req, res) => {
       .populate("author", "username");
     res.json(requests);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return handleControllerError(res, error, "issueControllers");
   }
 };

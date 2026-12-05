@@ -3,8 +3,11 @@
 // source code.  Defaults to 127.0.0.1 (not localhost) to avoid IPv6 stall on Node 18+.
 
 // Returns the base URL all CLI controllers use when talking to the GitVerse API.
-// Reading from env here means no .env file is required in the project folder —
-// the user can set it in their shell profile or accept the default.
+// The repository config provides a per-project fallback for the CLI.
+import { readConfig } from "./gitvConfig.js";
+
 export function getApiUrl() {
-  return process.env.GITV_API_URL || "http://127.0.0.1:3000";
+  if (process.env.GITV_API_URL) return process.env.GITV_API_URL;
+  const configuredApiUrl = readConfig()?.apiUrl;
+  return configuredApiUrl || "http://127.0.0.1:3000";
 }

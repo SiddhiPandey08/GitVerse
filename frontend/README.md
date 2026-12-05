@@ -62,11 +62,17 @@ Public routes:
 Authenticated routes:
 
 - `/dashboard` — personal and public repositories
+- `/dashboard/:section` — dashboard overview; selected-repository sections redirect to the canonical repository tab
 - `/create-new-repo` — create a repository
 - `/repositories/:repoId` — repository details, files, commits, and README
+- `/repositories/:repoId/:tab` — canonical repository tab (code, commits, issues, channels, collaborators)
+- `/repositories/:repoId/issues/:issueId` — issue details
+- `/meet/:url` — meeting room
 - `/starredRepo` — starred repositories
 - `/profile` — user profile
 - `/edit-profile` — edit profile
+
+Legacy `/dashboard/:repoId/:tab` links redirect to the matching repository tab.
 
 Unknown paths show the not-found page.
 

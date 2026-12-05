@@ -5,6 +5,7 @@
 import Channel from "../models/channelModel.js";
 import ChatMessage from "../models/chatMessageModel.js";
 import { getRepoAccess } from "../utils/repoAccess.js";
+import { resolveMeetingMetadata } from "../utils/chatHelpers.js";
 
 // ---------------------------------------------------------------------------
 // GET /chat/repos/:repoId/channels
@@ -89,5 +90,5 @@ export const getMessages = async (req, res) => {
     .limit(50)
     .populate("sender", "username");
 
-  return res.json(messages.reverse());
+  return res.json(await resolveMeetingMetadata(messages.reverse()));
 };

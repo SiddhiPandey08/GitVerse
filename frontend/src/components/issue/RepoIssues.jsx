@@ -2,8 +2,9 @@
 // Supports creating issues, flagging collaboration requests, and owner approval.
 // Talks to: api/issues.js (getRepoIssues, createIssue, updateIssue, deleteIssue, grantCollaborator).
 
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
+import { SEEDED_ISSUES_AND_COLLAB, getRepoById } from "../../seed/seed";
 import {
   Box,
   Paper,
@@ -15,15 +16,12 @@ import {
   FormControlLabel,
   Alert,
   CircularProgress,
-  IconButton,
 } from "@mui/material";
 import {
   getRepoIssues,
   createIssue,
   updateIssue,
   deleteIssue,
-  grantCollaborator,
-  rejectCollaborationRequest,
 } from "../../api/issues";
 import LoadingState from "../common/LoadingState";
 import EmptyState from "../common/EmptyState";
@@ -49,7 +47,16 @@ function timeAgo(dateString) {
 }
 
 // Renders the repository issues list, creation form, and collaborator grant actions.
-export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
+export default function RepoIssues({
+  repoId: propRepoId,
+  isOwner = false,
+  canWrite = false,
+  currentUserId,
+  collabRequestState,
+}) {
+  const { repoId: routeRepoId, id: routeId } = useParams();
+  const repoId = propRepoId || routeRepoId || routeId;
+
   const [issues, setIssues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -64,21 +71,48 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
   const [actionNotice, setActionNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const [busyId, setBusyId] = useState(null);
+  const myCollaborationRequest = collabRequestState?.myRequest || issues.find(
+    (issue) =>
+      issue.requestCollaboration &&
+      String(issue.author?._id || issue.author) === String(currentUserId),
+  );
 
   // Loads issues from the server.
   const loadIssues = useCallback(async () => {
     setLoading(true);
     setError("");
+
+    // Fallback seed issues
+    const seedRepo = getRepoById(repoId);
+    const seedIssues = SEEDED_ISSUES_AND_COLLAB.filter(
+      (iss) =>
+        iss.repository === repoId ||
+        iss.repositoryName === repoId ||
+        (seedRepo && (iss.repository === seedRepo._id || iss.repositoryName === seedRepo.name))
+    );
+
+    const isMongoId = /^[0-9a-fA-F]{24}$/.test(repoId);
+    if (!isMongoId && seedIssues.length > 0) {
+      setIssues(seedIssues);
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await getRepoIssues(repoId);
-      // Backend returns either an array of issues or a message object when empty
-      if (Array.isArray(res.data)) {
+      if (Array.isArray(res.data) && res.data.length > 0) {
         setIssues(res.data);
+      } else if (seedIssues.length > 0) {
+        setIssues(seedIssues);
       } else {
-        setIssues([]);
+        setIssues(Array.isArray(res.data) ? res.data : []);
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || "Failed to load issues.");
+      if (seedIssues.length > 0) {
+        setIssues(seedIssues);
+      } else {
+        setError(err.response?.data?.message || err.message || "Failed to load issues.");
+      }
     } finally {
       setLoading(false);
     }
@@ -87,6 +121,10 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
   useEffect(() => {
     loadIssues();
   }, [loadIssues]);
+
+  useEffect(() => {
+    if (collabRequestState?.revision > 0) loadIssues();
+  }, [collabRequestState?.revision, loadIssues]);
 
   // Handles new issue creation.
   const handleCreateIssue = async (e) => {
@@ -103,7 +141,7 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
         repository: repoId,
         title: title.trim(),
         description: description.trim(),
-        requestCollaboration: requestCollab,
+        requestCollaboration: requestCollab && !canWrite,
       });
       setTitle("");
       setDescription("");
@@ -111,6 +149,7 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
       setShowCreateForm(false);
       setActionNotice("Issue created successfully.");
       await loadIssues();
+      await collabRequestState?.refreshRequests();
     } catch (err) {
       setFormError(err.response?.data?.message || err.message || "Failed to create issue.");
     } finally {
@@ -118,35 +157,27 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
     }
   };
 
-  // Grants collaborator access from an issue request (owner only).
-  const handleGrantCollaborator = async (issueId, authorName) => {
+  const handleCollaborationDecision = async (issueId, decision, authorName) => {
     setBusyId(issueId);
     setActionError("");
     setActionNotice("");
     try {
-      const res = await grantCollaborator(issueId);
-      setActionNotice(res.data?.message || `Granted collaborator access to ${authorName}.`);
-      await loadIssues();
-    } catch (err) {
-      setActionError(
-        err.response?.data?.message || err.message || "Failed to grant collaborator access.",
+      const response = await collabRequestState.resolveRequest(
+        issueId,
+        decision,
+        loadIssues,
       );
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleRejectCollaborator = async (issueId) => {
-    setBusyId(issueId);
-    setActionError("");
-    setActionNotice("");
-    try {
-      const res = await rejectCollaborationRequest(issueId);
-      setActionNotice(res.data?.message || "Collaboration request rejected.");
-      await loadIssues();
+      setActionNotice(
+        response?.message ||
+          (decision === "grant"
+            ? `Granted collaborator access to ${authorName}.`
+            : "Collaboration request rejected."),
+      );
     } catch (err) {
       setActionError(
-        err.response?.data?.message || err.message || "Failed to reject collaboration request.",
+        err.response?.data?.message ||
+          err.message ||
+          `Failed to ${decision} collaboration request.`,
       );
     } finally {
       setBusyId(null);
@@ -194,9 +225,10 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
   return (
     <Paper
       elevation={0}
+      className="komorebi-card komorebi-card-hover"
       sx={{
-        backgroundColor: "#0d1117",
-        border: "1px solid #30363d",
+        backgroundColor: "var(--bg-surface)",
+        border: "1px solid var(--border-hairline)",
         borderRadius: "6px",
         mb: 3,
         overflow: "hidden",
@@ -206,8 +238,8 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
       <Box
         sx={{
           p: 2,
-          backgroundColor: "#161b22",
-          borderBottom: "1px solid #30363d",
+          backgroundColor: "var(--bg-sidebar)",
+          borderBottom: "1px solid var(--border-hairline)",
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
@@ -215,24 +247,54 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
           gap: 1.5,
         }}
       >
-        <Typography sx={{ fontSize: "14px", fontWeight: 600, color: "#f0f6fc" }}>
+        <Typography sx={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
           Issues ({issues.length})
         </Typography>
 
         <Button
+          className={showCreateForm ? "btn" : "btn-primary"}
           size="small"
           variant="contained"
           onClick={() => setShowCreateForm((prev) => !prev)}
           sx={{
-            backgroundColor: "#238636",
+            backgroundColor: showCreateForm
+              ? "var(--btn-neutral)"
+              : "var(--btn-primary)",
+            color: showCreateForm
+              ? "var(--btn-neutral-fg)"
+              : "var(--btn-primary-fg)",
             textTransform: "none",
             fontSize: "12px",
             fontWeight: 600,
-            "&:hover": { backgroundColor: "#2ea043" },
+            "&:hover": {
+              backgroundColor: showCreateForm
+                ? "var(--btn-neutral-soft)"
+                : "var(--btn-primary)",
+            },
           }}
         >
           {showCreateForm ? "Cancel" : "New Issue"}
         </Button>
+        {!canWrite && (
+          <Button
+            className="btn-info-soft"
+            size="small"
+            variant="outlined"
+            disabled={myCollaborationRequest?.status === "pending" || creating}
+            onClick={() => {
+              setRequestCollab(true);
+              setShowCreateForm(true);
+            }}
+          >
+            {myCollaborationRequest?.status === "pending"
+              ? "Request pending"
+              : myCollaborationRequest?.status === "rejected"
+                ? "Request rejected"
+                : myCollaborationRequest?.status === "approved"
+                  ? "Collaborator approved"
+                  : "Ask to collaborate"}
+          </Button>
+        )}
       </Box>
 
       {/* Global Action Notices */}
@@ -240,7 +302,7 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
         <Alert
           severity="success"
           onClose={() => setActionNotice("")}
-          sx={{ borderRadius: 0, backgroundColor: "#121d15", color: "#3fb950" }}
+          sx={{ borderRadius: 0, backgroundColor: "var(--btn-success-soft)", color: "var(--btn-success)" }}
         >
           {actionNotice}
         </Alert>
@@ -249,9 +311,14 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
         <Alert
           severity="error"
           onClose={() => setActionError("")}
-          sx={{ borderRadius: 0, backgroundColor: "#1f1315", color: "#f85149" }}
+          sx={{ borderRadius: 0, backgroundColor: "var(--btn-danger-soft)", color: "var(--btn-danger)" }}
         >
           {actionError}
+        </Alert>
+      )}
+      {!isOwner && myCollaborationRequest?.status === "rejected" && (
+        <Alert severity="info" sx={{ borderRadius: 0 }}>
+          Your collaboration request was rejected by the repository owner.
         </Alert>
       )}
 
@@ -262,11 +329,11 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
           onSubmit={handleCreateIssue}
           sx={{
             p: 2.5,
-            borderBottom: "1px solid #30363d",
-            backgroundColor: "#161b22",
+            borderBottom: "1px solid var(--border-hairline)",
+            backgroundColor: "var(--bg-sidebar)",
           }}
         >
-          <Typography sx={{ fontSize: "14px", fontWeight: 600, mb: 1.5, color: "#f0f6fc" }}>
+          <Typography sx={{ fontSize: "14px", fontWeight: 600, mb: 1.5, color: "var(--text-primary)" }}>
             Open a New Issue
           </Typography>
 
@@ -277,6 +344,7 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
           )}
 
           <TextField
+            className="komorebi-input"
             fullWidth
             size="small"
             placeholder="Title"
@@ -286,15 +354,16 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
             sx={{
               mb: 1.5,
               "& .MuiOutlinedInput-root": {
-                backgroundColor: "#0d1117",
-                color: "#c9d1d9",
-                "& fieldset": { borderColor: "#30363d" },
-                "&:hover fieldset": { borderColor: "#58a6ff" },
+                backgroundColor: "var(--bg-canvas)",
+                color: "var(--text-secondary)",
+                "& fieldset": { borderColor: "var(--border-hairline)" },
+                "&:hover fieldset": { borderColor: "var(--accent-primary)" },
               },
             }}
           />
 
           <TextField
+            className="komorebi-input"
             fullWidth
             multiline
             rows={3}
@@ -306,58 +375,63 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
             sx={{
               mb: 1.5,
               "& .MuiOutlinedInput-root": {
-                backgroundColor: "#0d1117",
-                color: "#c9d1d9",
-                "& fieldset": { borderColor: "#30363d" },
-                "&:hover fieldset": { borderColor: "#58a6ff" },
+                backgroundColor: "var(--bg-canvas)",
+                color: "var(--text-secondary)",
+                "& fieldset": { borderColor: "var(--border-hairline)" },
+                "&:hover fieldset": { borderColor: "var(--accent-primary)" },
               },
             }}
           />
 
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={requestCollab}
-                onChange={(e) => setRequestCollab(e.target.checked)}
-                disabled={creating}
-                sx={{
-                  color: "#8b949e",
-                  "&.Mui-checked": { color: "#58a6ff" },
-                }}
-              />
-            }
-            label={
-              <Typography sx={{ fontSize: "13px", color: "#c9d1d9" }}>
-                Request to be added as a collaborator on this repository
-              </Typography>
-            }
-            sx={{ mb: 1.5 }}
-          />
+          {!canWrite && (
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={requestCollab}
+                  onChange={(e) => setRequestCollab(e.target.checked)}
+                  disabled={creating}
+                  sx={{
+                    color: "var(--text-muted)",
+                    "&.Mui-checked": { color: "var(--accent-primary)" },
+                  }}
+                />
+              }
+              label={
+                <Typography sx={{ fontSize: "13px", color: "var(--text-secondary)" }}>
+                  Request to be added as a collaborator on this repository
+                </Typography>
+              }
+              sx={{ mb: 1.5 }}
+            />
+          )}
 
           <Box sx={{ display: "flex", gap: 1 }}>
             <Button
+              className="btn-primary"
               type="submit"
               size="small"
               variant="contained"
               disabled={creating}
               sx={{
-                backgroundColor: "#238636",
+                backgroundColor: "var(--btn-primary)",
+                color: "var(--btn-primary-fg)",
                 textTransform: "none",
                 fontSize: "12px",
                 fontWeight: 600,
-                "&:hover": { backgroundColor: "#2ea043" },
+                "&:hover": { backgroundColor: "var(--btn-primary)" },
               }}
             >
-              {creating ? <CircularProgress size={14} sx={{ color: "#fff" }} /> : "Submit Issue"}
+              {creating ? <CircularProgress size={14} sx={{ color: "var(--btn-primary-fg)" }} /> : "Submit Issue"}
             </Button>
             <Button
+              className="btn"
               size="small"
               variant="outlined"
               disabled={creating}
               onClick={() => setShowCreateForm(false)}
               sx={{
-                color: "#8b949e",
-                borderColor: "#30363d",
+                color: "var(--text-muted)",
+                borderColor: "var(--border-hairline)",
                 textTransform: "none",
                 fontSize: "12px",
               }}
@@ -377,7 +451,7 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
       )}
 
       {!loading && !error && issues.length === 0 && (
-        <EmptyState message="No issues found for this repository." />
+        <EmptyState message="It's quiet in here... the next little bug report can start a story." />
       )}
 
       {/* Issues list */}
@@ -399,7 +473,7 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
                 justifyContent: "space-between",
                 alignItems: "flex-start",
                 gap: 2,
-                borderTop: idx === 0 ? "none" : "1px solid #21262d",
+                borderTop: idx === 0 ? "none" : "1px solid var(--border-hairline)",
               }}
             >
               <Box sx={{ minWidth: 0, flex: "1 1 300px" }}>
@@ -410,24 +484,25 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
                     size="small"
                     sx={{
                       height: 20,
-                      fontSize: "11px",
+                      fontSize: 12,
                       fontWeight: 600,
                       textTransform: "capitalize",
                       backgroundColor:
                         issue.status === "open"
-                          ? "rgba(46, 160, 67, 0.2)"
-                          : "rgba(137, 87, 229, 0.2)",
-                      color: issue.status === "open" ? "#3fb950" : "#a371f7",
-                      border: `1px solid ${
+                          ? "var(--btn-success-soft)"
+                          : "var(--btn-neutral-soft)",
+                      color:
                         issue.status === "open"
-                          ? "rgba(46, 160, 67, 0.4)"
-                          : "rgba(137, 87, 229, 0.4)"
-                      }`,
+                          ? "var(--btn-success)"
+                          : "var(--btn-neutral-fg)",
+                      border: "1px solid var(--border-hairline)",
                     }}
                   />
 
-                  <Typography sx={{ fontSize: "14px", fontWeight: 600, color: "#f0f6fc" }}>
-                    {issue.title}
+                  <Typography sx={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
+                    <Link to={`/repositories/${repoId}/issues/${issue._id}`}>
+                      {issue.title}
+                    </Link>
                   </Typography>
 
                   {/* Collaboration request badge */}
@@ -437,20 +512,20 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
                       size="small"
                       sx={{
                         height: 20,
-                        fontSize: "11px",
-                        backgroundColor: "rgba(88, 166, 255, 0.15)",
-                        color: "#58a6ff",
-                        border: "1px solid rgba(88, 166, 255, 0.3)",
+                        fontSize: 12,
+                        backgroundColor: "var(--btn-info-soft)",
+                        color: "var(--btn-info)",
+                        border: "1px solid var(--border-hairline)",
                       }}
                     />
                   )}
                 </Box>
 
-                <Typography sx={{ fontSize: "13px", color: "#c9d1d9", mb: 0.75, whiteSpace: "pre-wrap" }}>
+                <Typography sx={{ fontSize: "13px", color: "var(--text-secondary)", mb: 0.75, whiteSpace: "pre-wrap" }}>
                   {issue.description}
                 </Typography>
 
-                <Typography sx={{ fontSize: "12px", color: "#8b949e" }}>
+                <Typography sx={{ fontSize: "12px", color: "var(--text-muted)" }}>
                   opened by{" "}
                   {issue.author?._id ? (
                     <Link to={`/users/${issue.author._id}`}>
@@ -469,37 +544,45 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
                 {isOwner && issue.requestCollaboration && issue.status === "pending" && (
                   <>
                     <Button
+                      className="btn-success-soft"
                       size="small"
                       variant="outlined"
-                      disabled={isBusy}
+                      disabled={isBusy || collabRequestState?.busyRequest === issue._id}
                       onClick={() =>
-                        handleGrantCollaborator(issue._id, issue.author?.username || "user")
+                        handleCollaborationDecision(
+                          issue._id,
+                          "grant",
+                          issue.author?.username || "user",
+                        )
                       }
                       sx={{
-                        fontSize: "11px",
+                        fontSize: "12px",
                         py: 0.25,
                         px: 1,
                         textTransform: "none",
-                        color: "#3fb950",
-                        borderColor: "#238636",
-                        backgroundColor: "rgba(35, 134, 54, 0.1)",
-                        "&:hover": { backgroundColor: "rgba(35, 134, 54, 0.2)" },
+                        color: "var(--btn-success)",
+                        borderColor: "var(--btn-success)",
+                        backgroundColor: "var(--btn-success-soft)",
+                        "&:hover": { backgroundColor: "var(--btn-success-soft)" },
                       }}
                     >
                       Grant Collaborator
                     </Button>
                     <Button
+                      className="btn-danger-soft"
                       size="small"
                       variant="outlined"
-                      disabled={isBusy}
-                      onClick={() => handleRejectCollaborator(issue._id)}
+                      disabled={isBusy || collabRequestState?.busyRequest === issue._id}
+                      onClick={() =>
+                        handleCollaborationDecision(issue._id, "reject")
+                      }
                       sx={{
-                        fontSize: "11px",
+                        fontSize: "12px",
                         py: 0.25,
                         px: 1,
                         textTransform: "none",
-                        color: "#f85149",
-                        borderColor: "#da3633",
+                        color: "var(--btn-danger)",
+                        borderColor: "var(--btn-danger)",
                       }}
                     >
                       Reject
@@ -510,19 +593,20 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
                 {/* Status Toggle Button (Author or Owner) */}
                 {canManage && !issue.requestCollaboration && (
                   <Button
+                    className="btn"
                     size="small"
                     variant="outlined"
                     disabled={isBusy}
                     onClick={() => handleToggleStatus(issue)}
                     sx={{
-                      fontSize: "11px",
+                      fontSize: "12px",
                       py: 0.25,
                       px: 1,
                       textTransform: "none",
-                      color: "#c9d1d9",
-                      borderColor: "#30363d",
-                      backgroundColor: "#21262d",
-                      "&:hover": { backgroundColor: "#30363d" },
+                      color: "var(--text-secondary)",
+                      borderColor: "var(--border-hairline)",
+                      backgroundColor: "var(--bg-subtle)",
+                      "&:hover": { backgroundColor: "var(--border-hairline)" },
                     }}
                   >
                     {issue.status === "open" ? "Close" : "Reopen"}
@@ -532,20 +616,21 @@ export default function RepoIssues({ repoId, isOwner = false, currentUserId }) {
                 {/* Delete Button (Author or Owner) */}
                 {canManage && (
                   <Button
+                    className="btn-danger-soft"
                     size="small"
                     variant="outlined"
                     color="error"
                     disabled={isBusy}
                     onClick={() => handleDeleteIssue(issue._id)}
                     sx={{
-                      fontSize: "11px",
+                      fontSize: "12px",
                       py: 0.25,
                       px: 1,
                       textTransform: "none",
-                      color: "#f85149",
-                      borderColor: "#30363d",
-                      backgroundColor: "#21262d",
-                      "&:hover": { backgroundColor: "rgba(248,81,73,0.1)" },
+                      color: "var(--btn-danger)",
+                      borderColor: "var(--border-hairline)",
+                      backgroundColor: "var(--bg-subtle)",
+                      "&:hover": { backgroundColor: "var(--btn-danger-soft)" },
                     }}
                   >
                     Delete
