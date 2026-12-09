@@ -26,6 +26,7 @@ import { useAuth } from "../../authContext";
 import UserMenu from "../common/UserMenu";
 import { openRepo } from "../../utils/navigation";
 import { seedDataEnabled } from "../../utils/seedData";
+import { cloneCommand, copyToClipboard } from "../../utils/cliCommands";
 import GitVerseLogo from "../shared/GitVerseLogo";
 import PixelIcon from "../shared/PixelIcons";
 
@@ -324,6 +325,7 @@ export default function Dashboard() {
     description: "",
   });
   const [notice, setNotice] = useState("");
+  const [copiedCommand, setCopiedCommand] = useState("");
 
   // Channels & Meetings (live data for the studio view)
   const [channels, setChannels] = useState([]);
@@ -604,10 +606,20 @@ export default function Dashboard() {
     }
   };
 
-  const handleCopyClone = (repoName) => {
-    const cmd = `gitv clone ${repoName}`;
-    navigator.clipboard?.writeText(cmd);
-    setNotice(`Copied CLI command: ${cmd}`);
+  const featuredCloneRepo = suggestedRepos[0] || repositories[0];
+  const featuredCloneCommand = featuredCloneRepo?._id
+    ? cloneCommand(featuredCloneRepo._id)
+    : "";
+
+  const handleCopyClone = async (command) => {
+    try {
+      await copyToClipboard(command);
+      setCopiedCommand(command);
+      window.setTimeout(() => setCopiedCommand(""), 1500);
+      setNotice(`Copied CLI command: ${command}`);
+    } catch {
+      setNotice("Couldn't copy the clone command.");
+    }
   };
 
   const handleCreateRepository = async (e) => {
@@ -1331,6 +1343,7 @@ export default function Dashboard() {
                     const isOwner =
                       String(repo.owner?._id || repo.owner) === String(currentUserId);
                     const isStarred = starredIds.has(repo._id);
+                    const command = cloneCommand(repo._id);
                     return (
                       <div
                         key={repo._id}
@@ -1435,11 +1448,15 @@ export default function Dashboard() {
                         <div className="flex items-center gap-2 shrink-0">
                           <button
                             type="button"
-                            onClick={() => handleCopyClone(repo.name)}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleCopyClone(command);
+                            }}
+                            onKeyDown={(event) => event.stopPropagation()}
                             className="komorebi-btn px-2.5 py-1 text-xs font-mono-code"
-                            title={`Copy: gitv clone ${repo.name}`}
+                            title={`Copy: ${command}`}
                           >
-                            .gitV Clone
+                            {copiedCommand === command ? "Copied" : ".gitV Clone"}
                           </button>
 
                           <button
@@ -1911,13 +1928,18 @@ export default function Dashboard() {
                     Push snapshot commits straight from your terminal to MinIO S3 and
                     collaborate live in WebRTC rooms.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyClone("gitverse-cli")}
-                    className="w-full komorebi-btn py-1.5 text-xs font-mono-code text-center"
-                  >
-                    Copy: gitv clone gitverse-cli
-                  </button>
+                  {featuredCloneCommand && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopyClone(featuredCloneCommand)}
+                      className="w-full komorebi-btn py-1.5 text-xs font-mono-code text-center"
+                      title={`Copy: ${featuredCloneCommand}`}
+                    >
+                      {copiedCommand === featuredCloneCommand
+                        ? "Copied"
+                        : `Copy: ${featuredCloneCommand}`}
+                    </button>
+                  )}
                 </div>
 
                 {/* Explore Public Repositories */}
@@ -1936,6 +1958,7 @@ export default function Dashboard() {
                   <div className="space-y-2.5">
                     {exploreRepositories.map((repo) => {
                       const isStarred = starredIds.has(repo._id);
+                      const command = cloneCommand(repo._id);
                       const starCount =
                         repo.starCount ?? repo.starsCount ?? repo.stars ?? 0;
                       const displayedStarCount = Math.max(
@@ -2005,13 +2028,13 @@ export default function Dashboard() {
                               type="button"
                               onClick={(event) => {
                                 event.stopPropagation();
-                                handleCopyClone(repo.name);
+                                handleCopyClone(command);
                               }}
                               onKeyDown={(event) => event.stopPropagation()}
                               className="hover:underline cursor-pointer"
                               style={{ color: "var(--accent-secondary)" }}
                             >
-                              gitv clone
+                              {copiedCommand === command ? "Copied" : command}
                             </button>
                           </div>
                         </div>

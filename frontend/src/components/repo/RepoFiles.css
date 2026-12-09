@@ -534,6 +534,43 @@
   font: 12px/1.7 "JetBrains Mono", monospace;
 }
 
+.repo-init-steps {
+  display: grid;
+  width: fit-content;
+  max-width: 100%;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 3px;
+  background: var(--bg-canvas);
+  list-style-position: inside;
+  font: 12px/1.7 "JetBrains Mono", monospace;
+}
+
+.repo-init-steps li {
+  padding-left: 4px;
+}
+
+.repo-init-steps li > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.repo-init-steps code {
+  flex: 1;
+  overflow-wrap: anywhere;
+  color: var(--accent-primary);
+}
+
+.repo-file-setup-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .repo-readme-card {
   min-width: 0;
   overflow: hidden;

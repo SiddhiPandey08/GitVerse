@@ -1,19 +1,41 @@
 // init.js — CLI controller: creates the .gitV folder structure and links it to a repo.
-// No longer stores bucket or AWS credentials — those live only on the server.
-// The config.json written here holds only repoId (and token/userId from login).
+// Optionally saves the API URL (--api) in .gitV/config.json so later commands in this
+// folder (login, add, commit, push, pull) talk to the right server without env vars.
 
 import fs from "fs";
 import path from "path";
 
-// Initialises .gitV in the current directory and saves the repoId to config.json.
-// Merges into any existing config so a re-run doesn't erase the user's saved token.
-// bucket is intentionally NOT stored here — the server reads it from its own env.
-export async function initRepo(repoId) {
+const normalizeApiUrl = (url) =>
+  String(url || "")
+    .trim()
+    .replace(/\/+$/, "");
+
+export async function initRepo(repoId, { api } = {}) {
   if (!repoId) {
     console.error(
-      "A repository ID is required. Usage: node index.js init <repoId>",
+      "A repository ID is required. Usage: gitv init <repoId> [--api <url>]",
     );
+    process.exitCode = 1;
     return;
+  }
+  if (!/^[0-9a-fA-F]{24}$/.test(repoId)) {
+    console.error(
+      "That doesn't look like a repository ID. Copy the 24-character id from the repository URL.",
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  let apiUrl = "";
+  if (api) {
+    apiUrl = normalizeApiUrl(api);
+    if (!/^https?:\/\//i.test(apiUrl)) {
+      console.error(
+        "--api must be a full URL, e.g. https://your-api.onrender.com",
+      );
+      process.exitCode = 1;
+      return;
+    }
   }
 
   const repoPath = path.resolve(process.cwd(), ".gitV");
@@ -24,9 +46,7 @@ export async function initRepo(repoId) {
     await fs.promises.mkdir(repoPath, { recursive: true });
     await fs.promises.mkdir(commitsPath, { recursive: true });
 
-    // Merge into existing config.json rather than overwriting it — running
-    // `init` again (e.g. to re-link to a different repo) shouldn't wipe out
-    // a `token`/`userId` that `login` already saved.
+    // Merge into existing config.json so re-running init doesn't wipe a saved token.
     let existingConfig = {};
     if (fs.existsSync(configPath)) {
       existingConfig = JSON.parse(
@@ -34,9 +54,9 @@ export async function initRepo(repoId) {
       );
     }
 
-    // Strip any leftover bucket/aws fields from older config versions.
+    // Strip any leftover bucket field from older config versions.
     const { bucket: _b, ...rest } = existingConfig;
-    const updatedConfig = { ...rest, repoId };
+    const updatedConfig = { ...rest, repoId, ...(apiUrl ? { apiUrl } : {}) };
 
     await fs.promises.writeFile(
       configPath,
@@ -44,7 +64,9 @@ export async function initRepo(repoId) {
     );
 
     console.log(`Repository initialized and linked to repo ${repoId}.`);
+    if (apiUrl) console.log(`API URL saved for this folder: ${apiUrl}`);
   } catch (err) {
-    console.error("Error initializing repository:", err);
+    console.error("Error initializing repository:", err.message || err);
+    process.exitCode = 1;
   }
 }

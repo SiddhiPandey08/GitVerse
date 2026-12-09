@@ -116,7 +116,10 @@ const CLI_STEPS = [
     commands: [
       { cmd: "gitv login", desc: "Log in to GitVerse" },
       { cmd: "gitv whoami", desc: "Show linked repository and login status" },
-      { cmd: "gitv init <repoId>", desc: "Link this folder to an existing repository" },
+      {
+        cmd: "gitv init <repoId> --api <apiUrl>",
+        desc: "Link this folder to an existing repository",
+      },
       { cmd: "gitv launch", desc: "Launching the server" },
     ],
     terminal: [
@@ -124,8 +127,8 @@ const CLI_STEPS = [
       "✓ Logged in to GitVerse",
       "$ gitv whoami",
       "✓ @arjun · arjun/komorebi-core",
-      "$ gitv init komorebi-core",
-      "✓ Linked folder to repository komorebi-core",
+      "$ gitv init <repoId> --api <apiUrl>",
+      "✓ Linked folder to repository <repoId>",
       "$ gitv launch",
       "✓ Launching the server on :3000",
     ],
@@ -135,7 +138,10 @@ const CLI_STEPS = [
     description: "Stage files and commit them with a message.",
     commands: [
       { cmd: "gitv add <file>", desc: "Add a file to the repository" },
-      { cmd: "gitv commit <message>", desc: "Commit staged files with a message" },
+      {
+        cmd: 'gitv commit "message"',
+        desc: "Commit staged files with a message",
+      },
     ],
     terminal: [
       "$ gitv add src/rtc/peerMesh.js",

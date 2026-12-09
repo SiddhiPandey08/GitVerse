@@ -25,6 +25,12 @@ import ErrorState from "../common/ErrorState";
 import LoadingState from "../common/LoadingState";
 import PixelIcon from "../shared/PixelIcons";
 import RepoReadme from "./RepoReadme";
+import {
+  cloneCommand,
+  copyToClipboard,
+  initCommands,
+  SETUP_NOTE,
+} from "../../utils/cliCommands";
 import "./RepoFiles.css";
 
 hljs.registerLanguage("javascript", javascript);
@@ -36,6 +42,8 @@ hljs.registerLanguage("python", python);
 hljs.registerLanguage("java", java);
 hljs.registerLanguage("bash", bash);
 hljs.registerLanguage("markdown", markdown);
+
+const [setupNoteBefore, setupNoteCommand, setupNoteAfter] = SETUP_NOTE.split("`");
 
 const MAX_PREVIEW_BYTES = 1024 * 1024;
 const SECRET_FILE_RE =
@@ -468,6 +476,8 @@ export default function RepoFiles({
   const resolvedCommitsState = useCommits(repoId, commitsState);
   const seedRepo = seedDataEnabled ? getRepoById(repoId) : null;
   const repo = repoData || repositoryState.data || seedRepo;
+  const cloneCmd = cloneCommand(repoId);
+  const initSteps = initCommands(repoId);
   const activeCommitsState = commitsState || resolvedCommitsState;
   const commits = activeCommitsState?.commits || [];
   const search = new URLSearchParams(location.search);
@@ -489,6 +499,7 @@ export default function RepoFiles({
   const finderRef = useRef(null);
   const [cloneOpen, setCloneOpen] = useState(false);
   const [cloneCopied, setCloneCopied] = useState(false);
+  const [copiedInitStep, setCopiedInitStep] = useState(-1);
   const [treeCollapsed, setTreeCollapsed] = useState(false);
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
   const [openFolders, setOpenFolders] = useState(() => new Set());
@@ -741,7 +752,7 @@ export default function RepoFiles({
 
   const copyText = async (value, success, failure) => {
     try {
-      await navigator.clipboard.writeText(value);
+      await copyToClipboard(value);
       setFileActionError("");
       success();
     } catch {
@@ -900,23 +911,24 @@ export default function RepoFiles({
                 <strong>Clone this repository</strong>
                 <span>Use the GitVerse CLI</span>
                 <div>
-                  <code>gitv clone {repo?.name || "repository"}</code>
+                  <code>{cloneCmd}</code>
                   <button
                     type="button"
                     onClick={() =>
-                      copyText(
-                        `gitv clone ${repo?.name || "repository"}`,
-                        () => {
-                          setCloneCopied(true);
-                          window.setTimeout(() => setCloneCopied(false), 1600);
-                        },
-                        "Couldn't copy the clone command.",
-                      )
+                      copyText(cloneCmd, () => {
+                        setCloneCopied(true);
+                        window.setTimeout(() => setCloneCopied(false), 1500);
+                      }, "Couldn't copy the clone command.")
                     }
                   >
                     {cloneCopied ? "Copied" : "Copy"}
                   </button>
                 </div>
+                <small className="repo-file-setup-note">
+                  {setupNoteBefore}
+                  <code>{setupNoteCommand}</code>
+                  {setupNoteAfter}
+                </small>
                 {fileActionError && (
                   <p className="repo-file-inline-error" role="alert">
                     {fileActionError}
@@ -967,12 +979,35 @@ export default function RepoFiles({
           <section className="repo-empty-files">
             <h2>This repository is empty</h2>
             <p>Start tracking files with the GitVerse CLI:</p>
-            <pre>
-              <code>
-                gitv init{"\n"}gitv add .{"\n"}gitv commit -m "Initial commit"{"\n"}gitv
-                push
-              </code>
-            </pre>
+            <ol className="repo-init-steps">
+              {initSteps.map((step, index) => (
+                <li key={step}>
+                  <div>
+                    <code>{step}</code>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(
+                          step,
+                          () => {
+                            setCopiedInitStep(index);
+                            window.setTimeout(() => setCopiedInitStep(-1), 1500);
+                          },
+                          "Couldn't copy the command.",
+                        )
+                      }
+                    >
+                      {copiedInitStep === index ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <small className="repo-file-setup-note">
+              {setupNoteBefore}
+              <code>{setupNoteCommand}</code>
+              {setupNoteAfter}
+            </small>
           </section>
         ) : (
           <section className="repo-file-table-card" aria-label="Repository files">

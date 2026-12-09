@@ -26,6 +26,13 @@ import LoadingState from "../common/LoadingState";
 import ErrorState from "../common/ErrorState";
 import { REPO_TABS, VALID_REPO_TABS } from "../shared/navConfig";
 import PixelIcon from "../shared/PixelIcons";
+import {
+  cloneCommand,
+  copyToClipboard,
+  SETUP_NOTE,
+} from "../../utils/cliCommands";
+
+const [setupNoteBefore, setupNoteCommand, setupNoteAfter] = SETUP_NOTE.split("`");
 
 function InitialsAvatar({ username, size = 28 }) {
   return (
@@ -77,6 +84,7 @@ function languagesFromFiles(files = []) {
 export default function RepositoryDetails() {
   const { repoId, tab } = useParams();
   const activeId = repoId;
+  const cloneCmd = cloneCommand(activeId);
   const navigate = useNavigate();
   const location = useLocation();
   const repoBasePath = `/repositories/${activeId}`;
@@ -92,6 +100,7 @@ export default function RepositoryDetails() {
   const [requestingCollaboration, setRequestingCollaboration] = useState(false);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
+  const [cloneCopied, setCloneCopied] = useState(false);
   const displayedRepo = repoOverride || repoData;
   const {
     isOwner,
@@ -247,10 +256,11 @@ export default function RepositoryDetails() {
   };
 
   const copyCloneCommand = async () => {
-    const command = `gitv clone ${displayedRepo?.name}`;
     try {
-      await navigator.clipboard.writeText(command);
-      setNotice(`Copied: ${command}`);
+      setActionError("");
+      await copyToClipboard(cloneCmd);
+      setCloneCopied(true);
+      window.setTimeout(() => setCloneCopied(false), 1500);
     } catch {
       setActionError("Couldn't copy the clone command.");
     }
@@ -439,29 +449,36 @@ export default function RepositoryDetails() {
           <div
             style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
           >
-            <div style={{ display: "flex", gap: 4 }}>
-              <code
-                style={{
-                  fontFamily: "JetBrains Mono, monospace",
-                  fontSize: 12,
-                  padding: "6px 9px",
-                  border: "1.5px solid var(--border-hairline)",
-                  borderRadius: 3,
-                  background: "var(--bg-surface)",
-                  color: "var(--text-secondary)",
-                }}
-              >
-                gitv clone {displayedRepo?.name}
-              </code>
-              <button
-                type="button"
-                onClick={copyCloneCommand}
-                aria-label="Copy clone command"
-                title="Copy clone command"
-                className="btn px-2 py-1 text-xs"
-              >
-                Copy
-              </button>
+            <div style={{ display: "grid", gap: 4 }}>
+              <div style={{ display: "flex", gap: 4 }}>
+                <code
+                  style={{
+                    fontFamily: "JetBrains Mono, monospace",
+                    fontSize: 12,
+                    padding: "6px 9px",
+                    border: "1.5px solid var(--border-hairline)",
+                    borderRadius: 3,
+                    background: "var(--bg-surface)",
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  {cloneCmd}
+                </code>
+                <button
+                  type="button"
+                  onClick={copyCloneCommand}
+                  aria-label="Copy clone command"
+                  title="Copy clone command"
+                  className="btn px-2 py-1 text-xs"
+                >
+                  {cloneCopied ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <small style={{ color: "var(--text-muted)" }}>
+                {setupNoteBefore}
+                <code>{setupNoteCommand}</code>
+                {setupNoteAfter}
+              </small>
             </div>
 
             {liveMeeting && (

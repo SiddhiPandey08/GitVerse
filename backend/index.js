@@ -2,6 +2,7 @@
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 import dotenv from "dotenv";
+import { cloneRepo } from "./controllers/clone.js"
 
 // Load .env exactly once, silently. Remove any other dotenv.config() calls
 // in controllers/config files (e.g. aws-config.js) so it isn't repeated.
@@ -144,7 +145,19 @@ await yargs(hideBin(process.argv))
       const { whoami } = await import("./controllers/whoami.js");
       await whoami();
     }),
-  )
+  );
+
+.command(
+  "clone <repoId>",
+  "Clone a repository into a new folder",
+  (yargs) =>
+    yargs
+      .positional("repoId", { type: "string", describe: "Repository ID" })
+      .option("api", { type: "string", describe: "GitVerse API URL" }),
+  async (argv) => {
+    await cloneRepo(argv.repoId, { api: argv.api });
+  },
+)
   .demandCommand(1, "You need to specify a command")
   .strict()
   .help()
