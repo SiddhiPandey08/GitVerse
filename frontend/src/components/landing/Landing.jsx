@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   HomeIcon,
@@ -6,7 +6,6 @@ import {
   ChatBubbleLeftRightIcon,
   CommandLineIcon,
   UserGroupIcon,
-  RocketLaunchIcon,
   ArrowUpIcon,
 } from "@heroicons/react/24/outline";
 
@@ -164,7 +163,10 @@ const CLI_STEPS = [
     description: "Read the history and roll back to any commit.",
     commands: [
       { cmd: "gitv log", desc: "Show local commit history" },
-      { cmd: "gitv revert <commitHashID>", desc: "Revert changes to a specific commit" },
+      {
+        cmd: "gitv revert <commitHashID>",
+        desc: "Revert changes to a specific commit",
+      },
     ],
     terminal: [
       "$ gitv log",
@@ -325,12 +327,9 @@ function SplitHeading({
 }
 
 function ProgressSegment({ progress, index, count = 4, color }) {
-  const scaleX = useTransform(
-    progress,
-    [index / count, (index + 1) / count],
-    [0, 1],
-    { clamp: true },
-  );
+  const scaleX = useTransform(progress, [index / count, (index + 1) / count], [0, 1], {
+    clamp: true,
+  });
   return (
     <div className="flex-1 h-full">
       <motion.div
@@ -371,9 +370,9 @@ function ChangeBar({ add, del, delay = 0 }) {
     total === 0
       ? 0
       : Math.min(
-        del > 0 ? 4 : 5,
-        Math.max(add > 0 ? 1 : 0, Math.round((add / total) * 5)),
-      );
+          del > 0 ? 4 : 5,
+          Math.max(add > 0 ? 1 : 0, Math.round((add / total) * 5)),
+        );
   const red = del > 0 ? 5 - green : 0;
   const blocks = Array.from({ length: 5 }, (_, i) =>
     i < green ? "#7ad665" : i < green + red ? "#ff759b" : "var(--surface-alt)",
@@ -511,10 +510,7 @@ function createStagePin({ trigger, count, progress, setStage, refreshPriority })
     invalidateOnRefresh: true,
     onUpdate: (self) => {
       progress.set(self.progress);
-      const idx = Math.min(
-        count - 1,
-        Math.max(0, Math.floor(self.progress * count)),
-      );
+      const idx = Math.min(count - 1, Math.max(0, Math.floor(self.progress * count)));
       setStage((prev) => (prev === idx ? prev : idx));
     },
     onLeave: () => {
@@ -607,8 +603,6 @@ function Dock({ visible, activeNav }) {
               </a>
             );
           })}
-
-
         </motion.nav>
       )}
     </AnimatePresence>
@@ -882,14 +876,16 @@ export default function LandingPage() {
                     </span>
                   </div>
                   <p className="gv-font-mono text-xs opacity-75">
-                    feat(sockets): disconnect active room sockets immediately on access revoke
+                    feat(sockets): disconnect active room sockets immediately on access
+                    revoke
                   </p>
                 </div>
 
                 {/* File Tree */}
                 <ul className="divide-y-2" style={{ borderColor: "var(--border)" }}>
                   {FILE_CHANGES.map((f, i) => {
-                    const isSelected = (selectedFile ?? FILE_CHANGES[0]?.path) === f.path;
+                    const isSelected =
+                      (selectedFile ?? FILE_CHANGES[0]?.path) === f.path;
                     return (
                       <li
                         key={f.path}
@@ -897,7 +893,9 @@ export default function LandingPage() {
                         className="gv-row grid grid-cols-12 items-center gap-3 py-3 px-2.5 cursor-pointer transition-colors"
                         style={{
                           borderColor: "var(--border)",
-                          backgroundColor: isSelected ? "var(--surface-alt)" : "transparent",
+                          backgroundColor: isSelected
+                            ? "var(--surface-alt)"
+                            : "transparent",
                         }}
                       >
                         <span className="col-span-12 sm:col-span-6 gv-font-mono text-xs sm:text-sm font-bold break-all flex items-center gap-2">
@@ -926,17 +924,29 @@ export default function LandingPage() {
                 {/* Diff Preview */}
                 {(() => {
                   const activeFile =
-                    FILE_CHANGES.find((f) => f.path === selectedFile) ?? FILE_CHANGES[0];
+                    FILE_CHANGES.find((f) => f.path === selectedFile) ??
+                    FILE_CHANGES[0];
                   const diffLines = activeFile?.diff ?? [
                     { type: "del", num: "14", code: "// Wait for 1h JWT expiry" },
-                    { type: "add", num: "14", code: "const sockets = await io.in(roomKey).fetchSockets();" },
-                    { type: "add", num: "15", code: "sockets.forEach((s) => s.disconnect(true));" },
+                    {
+                      type: "add",
+                      num: "14",
+                      code: "const sockets = await io.in(roomKey).fetchSockets();",
+                    },
+                    {
+                      type: "add",
+                      num: "15",
+                      code: "sockets.forEach((s) => s.disconnect(true));",
+                    },
                   ];
 
                   return (
                     <div
                       className="p-3.5 border-2 gv-font-mono text-xs space-y-1 overflow-x-auto"
-                      style={{ borderColor: "var(--border)", backgroundColor: "var(--bg)" }}
+                      style={{
+                        borderColor: "var(--border)",
+                        backgroundColor: "var(--bg)",
+                      }}
                     >
                       <div
                         className="flex justify-between pb-2 mb-1 border-b opacity-75"
@@ -1073,14 +1083,16 @@ export default function LandingPage() {
           id="rooms"
           ref={roomsSectionRef}
           data-stage={pinned ? "" : undefined}
-          className={`sec-sunset-light gv-section px-6 ${pinned ? "h-screen overflow-hidden flex flex-col justify-center" : "py-20"
-            }`}
+          className={`sec-sunset-light gv-section px-6 ${
+            pinned ? "h-screen overflow-hidden flex flex-col justify-center" : "py-20"
+          }`}
         >
           <DotLayer />
 
           <div
-            className={`max-w-6xl mx-auto w-full ${pinned ? "gv-stage-inner" : "space-y-6"
-              }`}
+            className={`max-w-6xl mx-auto w-full ${
+              pinned ? "gv-stage-inner" : "space-y-6"
+            }`}
           >
             <SectionHeader
               title="Chat and call inside the repo."
@@ -1235,14 +1247,16 @@ export default function LandingPage() {
           id="cli"
           ref={cliSectionRef}
           data-stage={pinned ? "" : undefined}
-          className={`sec-sakura-dark gv-section px-6 ${pinned ? "h-screen overflow-hidden flex flex-col justify-center" : "py-20"
-            }`}
+          className={`sec-sakura-dark gv-section px-6 ${
+            pinned ? "h-screen overflow-hidden flex flex-col justify-center" : "py-20"
+          }`}
         >
           <DotLayer />
 
           <div
-            className={`max-w-6xl mx-auto w-full ${pinned ? "gv-stage-inner" : "space-y-5"
-              }`}
+            className={`max-w-6xl mx-auto w-full ${
+              pinned ? "gv-stage-inner" : "space-y-5"
+            }`}
           >
             <SectionHeader title="Ten commands. Zero keys." highlight="Zero keys">
               Init, commit, push and restore without leaving the terminal.
@@ -1406,7 +1420,10 @@ export default function LandingPage() {
               {/* LEFT: BRAND */}
               <div className="space-y-3">
                 <div className="inline-flex items-center gap-3">
-                  <GitVerseLogo showName={false} iconClassName="w-7 h-7 sm:w-8 sm:h-8" />
+                  <GitVerseLogo
+                    showName={false}
+                    iconClassName="w-7 h-7 sm:w-8 sm:h-8"
+                  />
                   <span className="gv-font-pixel text-2xl font-bold tracking-tight">
                     GitVerse
                   </span>
@@ -1420,7 +1437,10 @@ export default function LandingPage() {
               </div>
 
               {/* MIDDLE: ANCHOR LINKS */}
-              <nav aria-label="Footer" className="flex flex-col gap-2.5 gv-font-mono text-sm font-bold">
+              <nav
+                aria-label="Footer"
+                className="flex flex-col gap-2.5 gv-font-mono text-sm font-bold"
+              >
                 <a href="#snapshots" className="gv-footer-link w-fit">
                   Snapshots
                 </a>

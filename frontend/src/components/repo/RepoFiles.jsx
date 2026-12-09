@@ -18,6 +18,7 @@ import {
   SEEDED_FILE_CONTENTS_BY_REPO,
   getRepoById,
 } from "../../seed/seed";
+import { seedDataEnabled } from "../../utils/seedData";
 import useRepository from "../../hooks/useRepository";
 import useCommits from "../../hooks/useCommits";
 import ErrorState from "../common/ErrorState";
@@ -465,7 +466,7 @@ export default function RepoFiles({
   const location = useLocation();
   const repositoryState = useRepository(repoId);
   const resolvedCommitsState = useCommits(repoId, commitsState);
-  const seedRepo = getRepoById(repoId);
+  const seedRepo = seedDataEnabled ? getRepoById(repoId) : null;
   const repo = repoData || repositoryState.data || seedRepo;
   const activeCommitsState = commitsState || resolvedCommitsState;
   const commits = activeCommitsState?.commits || [];
@@ -613,7 +614,7 @@ export default function RepoFiles({
         setContentStatus("error");
         return;
       }
-      if (!/^[0-9a-fA-F]{24}$/.test(repoId || "")) {
+      if (!/^[0-9a-fA-F]{24}$/.test(repoId || "") && seedDataEnabled) {
         const seeded =
           SEEDED_FILE_CONTENTS_BY_REPO?.[repoId]?.[selectedFilePath] ??
           SEEDED_FILE_CONTENTS[selectedFilePath] ??
@@ -625,6 +626,11 @@ export default function RepoFiles({
           setContentError("No preview content is available for this demo file yet.");
           setContentStatus("error");
         }
+        return;
+      }
+      if (!/^[0-9a-fA-F]{24}$/.test(repoId || "")) {
+        setContentError("Repository not found.");
+        setContentStatus("error");
         return;
       }
       if (!activeCommit?._id) {

@@ -5,6 +5,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
 import { SEEDED_ISSUES_AND_COLLAB, getRepoById } from "../../seed/seed";
+import { seedDataEnabled } from "../../utils/seedData";
 import {
   Box,
   Paper,
@@ -83,16 +84,20 @@ export default function RepoIssues({
     setError("");
 
     // Fallback seed issues
-    const seedRepo = getRepoById(repoId);
-    const seedIssues = SEEDED_ISSUES_AND_COLLAB.filter(
-      (iss) =>
-        iss.repository === repoId ||
-        iss.repositoryName === repoId ||
-        (seedRepo && (iss.repository === seedRepo._id || iss.repositoryName === seedRepo.name))
-    );
+    const seedRepo = seedDataEnabled ? getRepoById(repoId) : null;
+    const seedIssues = seedDataEnabled
+      ? SEEDED_ISSUES_AND_COLLAB.filter(
+          (iss) =>
+            iss.repository === repoId ||
+            iss.repositoryName === repoId ||
+            (seedRepo &&
+              (iss.repository === seedRepo._id ||
+                iss.repositoryName === seedRepo.name)),
+        )
+      : [];
 
     const isMongoId = /^[0-9a-fA-F]{24}$/.test(repoId);
-    if (!isMongoId && seedIssues.length > 0) {
+    if (!isMongoId && seedDataEnabled && seedIssues.length > 0) {
       setIssues(seedIssues);
       setLoading(false);
       return;
@@ -102,17 +107,14 @@ export default function RepoIssues({
       const res = await getRepoIssues(repoId);
       if (Array.isArray(res.data) && res.data.length > 0) {
         setIssues(res.data);
-      } else if (seedIssues.length > 0) {
+      } else if (seedDataEnabled && seedIssues.length > 0) {
         setIssues(seedIssues);
       } else {
         setIssues(Array.isArray(res.data) ? res.data : []);
       }
     } catch (err) {
-      if (seedIssues.length > 0) {
-        setIssues(seedIssues);
-      } else {
-        setError(err.response?.data?.message || err.message || "Failed to load issues.");
-      }
+      setIssues([]);
+      setError(err.response?.data?.message || err.message || "Failed to load issues.");
     } finally {
       setLoading(false);
     }

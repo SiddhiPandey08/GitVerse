@@ -25,6 +25,7 @@ import ExploreSearch from "./ExploreSearch";
 import { useAuth } from "../../authContext";
 import UserMenu from "../common/UserMenu";
 import { openRepo } from "../../utils/navigation";
+import { seedDataEnabled } from "../../utils/seedData";
 import GitVerseLogo from "../shared/GitVerseLogo";
 import PixelIcon from "../shared/PixelIcons";
 
@@ -295,7 +296,9 @@ export default function Dashboard() {
   const [recentChannels, setRecentChannels] = useState([]);
 
   // Explore & Feed State
-  const [feedItems, setFeedItems] = useState(SEEDED_EXPLORE_FEED);
+  const [feedItems, setFeedItems] = useState(
+    () => (seedDataEnabled ? SEEDED_EXPLORE_FEED : []),
+  );
   const [feedFilter, setFeedFilter] = useState("ALL"); // ALL | release | blog
   const [newPostTitle, setNewPostTitle] = useState("");
   const [newPostBody, setNewPostBody] = useState("");
@@ -364,20 +367,22 @@ export default function Dashboard() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Load Repositories from seed data & backend API
+  // Load repositories from the backend, with opt-in seed data for empty results.
   // (no repo is auto-selected: the user picks one explicitly)
   const fetchDashboardRepos = async () => {
     setLoadingRepos(true);
     setRepoError("");
     try {
       const [{ data }, userRepos] = await Promise.all([
-        getAllRepositories().catch(() => ({ data: { repositories: [] } })),
-        getRepositoriesForCurrentUser(currentUserId).catch(() => []),
+        getAllRepositories(),
+        getRepositoriesForCurrentUser(currentUserId),
       ]);
       const fetched =
-        Array.isArray(userRepos) && userRepos.length > 0
-          ? userRepos
-          : SEEDED_USER_REPOS;
+        Array.isArray(userRepos) && userRepos.length === 0 && seedDataEnabled
+          ? SEEDED_USER_REPOS
+          : Array.isArray(userRepos)
+            ? userRepos
+            : [];
       setRepositories(fetched);
       setStarredIds(
         new Set(
@@ -394,8 +399,10 @@ export default function Dashboard() {
         ),
       );
     } catch {
-      setRepositories(SEEDED_USER_REPOS);
+      setRepositories([]);
       setSuggestedRepos([]);
+      setStarredIds(new Set());
+      setRepoError("Couldn't load repositories. Please try again.");
     } finally {
       setLoadingRepos(false);
     }
@@ -406,13 +413,13 @@ export default function Dashboard() {
   }, []);
 
   // ── Fetch real channels whenever a repo is selected (sidebar + studio view) ──
-  useEffect(() => {
-    if (!activeWorkspaceId) {
-      setChannels([]);
-      return;
-    }
+  const fetchWorkspaceChannels = useCallback(async (repoId) => {
     // Skip fetching for seed/demo ids (no matching DB document)
-    if (activeWorkspaceId.startsWith("repo-") && isNaN(activeWorkspaceId.slice(5))) {
+    if (
+      seedDataEnabled &&
+      repoId.startsWith("repo-") &&
+      isNaN(repoId.slice(5))
+    ) {
       setChannels(
         SEEDED_CHANNELS.map((c, i) => ({
           _id: `seed-ch-${i}`,
@@ -420,19 +427,32 @@ export default function Dashboard() {
           unread: c.unread,
         })),
       );
+      setChannelsError("");
+      setChannelsLoading(false);
       return;
     }
     setChannelsLoading(true);
     setChannelsError("");
-    listChannels(activeWorkspaceId)
-      .then((res) => {
-        setChannels(res.data || []);
-        // Auto-select a channel from URL if present, otherwise keep existing
-        if (channelIdParam) setActiveChannelId(channelIdParam);
-      })
-      .catch(() => setChannelsError("Couldn't load channels."))
-      .finally(() => setChannelsLoading(false));
-  }, [activeWorkspaceId, channelIdParam]);
+    try {
+      const res = await listChannels(repoId);
+      setChannels(res.data || []);
+      if (channelIdParam) setActiveChannelId(channelIdParam);
+    } catch {
+      setChannels([]);
+      setChannelsError("Couldn't load channels. Please try again.");
+    } finally {
+      setChannelsLoading(false);
+    }
+  }, [channelIdParam]);
+
+  useEffect(() => {
+    if (!activeWorkspaceId) {
+      setChannels([]);
+      setChannelsError("");
+      return;
+    }
+    fetchWorkspaceChannels(activeWorkspaceId);
+  }, [activeWorkspaceId, fetchWorkspaceChannels]);
 
   // ── Recent channels across the user's repos (only needed with no repo open) ──
   useEffect(() => {
@@ -488,6 +508,7 @@ export default function Dashboard() {
       });
 
     if (byOwnerAndName.size > 0) return [...byOwnerAndName.values()];
+    if (!seedDataEnabled) return [];
     const seedRepos = new Map();
     SEEDED_COMMUNITY_REPOS.forEach((repo) => {
       const key = keyOf(repo);
@@ -663,13 +684,14 @@ export default function Dashboard() {
     setNotice("✿ Published update to Explore & Feed");
   };
 
-  const openIssueCount = SEEDED_ISSUES_AND_COLLAB.filter(
+  const dashboardIssues = seedDataEnabled ? SEEDED_ISSUES_AND_COLLAB : [];
+  const openIssueCount = dashboardIssues.filter(
     (i) => i.status === "open" || i.status === "pending",
   ).length;
 
   // Recent issues/collabs shown at workspace level (no repo selected).
   // Adjust the field names below if your seed objects use different ones.
-  const recentIssues = SEEDED_ISSUES_AND_COLLAB.slice(0, 6);
+  const recentIssues = dashboardIssues.slice(0, 6);
   const issueRepoId = (i) => i.repoId || i.repo?._id || i.repo || "";
   const issueRepoName = (i) =>
     repositories.find((r) => String(r._id) === String(issueRepoId(i)))?.name ||
@@ -910,8 +932,26 @@ export default function Dashboard() {
                 {activeWorkspace ? "Repo Channels" : "Recent Channels"}
               </div>
               <div className="space-y-1 font-mono-code text-xs">
-                {activeWorkspace ? (
-                  (channels.length > 0 ? channels : SEEDED_CHANNELS).map((ch) => (
+                {activeWorkspace && channelsError ? (
+                  <div className="space-y-2 px-2">
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                      {channelsError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => fetchWorkspaceChannels(activeWorkspace._id)}
+                      className="komorebi-btn px-2 py-1 text-xs"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : activeWorkspace ? (
+                  (channels.length > 0
+                    ? channels
+                    : seedDataEnabled
+                      ? SEEDED_CHANNELS
+                      : []
+                  ).map((ch) => (
                     <button
                       key={ch._id || ch.name}
                       type="button"
@@ -1645,7 +1685,7 @@ export default function Dashboard() {
                   repos={[
                     ...repositories,
                     ...suggestedRepos,
-                    ...SEEDED_COMMUNITY_REPOS,
+                    ...(seedDataEnabled ? SEEDED_COMMUNITY_REPOS : []),
                   ]}
                   currentUserId={currentUserId}
                   starredIds={starredIds}
@@ -1653,6 +1693,21 @@ export default function Dashboard() {
                   onOpenRepo={(repo) => openDashboardRepo(repo)}
                   onOpenUser={(user) => user._id && navigate(`/users/${user._id}`)}
                 />
+
+                {repoError && (
+                  <div className="komorebi-card p-4 flex items-center justify-between gap-3">
+                    <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                      {repoError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={fetchDashboardRepos}
+                      className="komorebi-btn px-3 py-1 text-xs"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
 
                 {/* Chronological Feed Cards (Inspired by GitHub Feed layout) */}
                 <div className="space-y-3.5">
@@ -1816,6 +1871,15 @@ export default function Dashboard() {
                         </article>
                       );
                     })}
+                  {!exploreQuery.trim() &&
+                    feedItems.filter(
+                      (item) =>
+                        feedFilter === "ALL" || item.type === feedFilter,
+                    ).length === 0 && (
+                      <div className="komorebi-card p-8 text-center text-xs" style={{ color: "var(--text-secondary)" }}>
+                        Nothing new in your feed yet.
+                      </div>
+                    )}
                 </div>
               </div>
 
@@ -1965,7 +2029,7 @@ export default function Dashboard() {
                     className="space-y-2.5 border-l-2 pl-3"
                     style={{ borderColor: "var(--border-hairline)" }}
                   >
-                    {SEEDED_CHANGELOG_UPDATES.map((log, i) => (
+                    {(seedDataEnabled ? SEEDED_CHANGELOG_UPDATES : []).map((log, i) => (
                       <div key={i} className="space-y-0.5">
                         <div
                           className="text-xs font-mono-code"

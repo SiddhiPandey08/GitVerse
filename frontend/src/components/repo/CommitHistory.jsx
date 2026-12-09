@@ -8,7 +8,9 @@ import {
 import useCommits from "../../hooks/useCommits";
 import useRepository from "../../hooks/useRepository";
 import { getCommitsForRepo } from "../../seed/seed";
+import { seedDataEnabled } from "../../utils/seedData";
 import PixelIcon from "../shared/PixelIcons";
+import ErrorState from "../common/ErrorState";
 
 function relativeTime(value) {
   const timestamp = new Date(value).getTime();
@@ -412,7 +414,7 @@ export default function CommitHistory({
   const commitsState = useCommits(activeRepoId, propCommitsState);
   const commits = useMemo(() => {
     if (commitsState?.commits) return commitsState.commits;
-    return getCommitsForRepo(activeRepoId) || [];
+    return seedDataEnabled ? getCommitsForRepo(activeRepoId) || [] : [];
   }, [commitsState?.commits, activeRepoId]);
   const diffStore = {}; // module level, above the component
   // then seed state from it:
@@ -578,6 +580,12 @@ export default function CommitHistory({
           <p role="alert" className="text-xs" style={{ color: "var(--btn-danger)" }}>
             {actionError}
           </p>
+        )}
+        {commitsState?.error && (
+          <ErrorState
+            message={commitsState.error}
+            onRetry={commitsState.reload}
+          />
         )}
 
         <div className="space-y-2.5">

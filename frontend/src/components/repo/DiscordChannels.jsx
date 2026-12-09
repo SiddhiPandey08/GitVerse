@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { SEEDED_CHANNELS } from "../../seed/seed";
+import { seedDataEnabled } from "../../utils/seedData";
 import {
   listMeetings,
   scheduleMeeting,
@@ -1244,7 +1245,7 @@ export default function DiscordChannels({
     setChannelsLoading(true);
     setChannelsError("");
     const isMongoId = /^[0-9a-fA-F]{24}$/.test(repoId);
-    if (!isMongoId) {
+    if (!isMongoId && seedDataEnabled) {
       setChannels(SEEDED_CHANNELS);
       setSelectedChannel(SEEDED_CHANNELS[0]);
       selectedChannelRef.current = SEEDED_CHANNELS[0];
@@ -1255,12 +1256,13 @@ export default function DiscordChannels({
     try {
       const res = await client.get(`/chat/repos/${repoId}/channels`);
       const list = res.data || [];
-      if (list.length > 0) {
+      if (list.length > 0 || !seedDataEnabled) {
         setChannels(list);
         const gen =
           list.find((channel) => String(channel._id) === requestedChannelId) ||
           list.find((channel) => channel.name === "general") ||
-          list[0];
+          list[0] ||
+          null;
         setSelectedChannel(gen);
         selectedChannelRef.current = gen;
       } else {
@@ -1269,9 +1271,12 @@ export default function DiscordChannels({
         selectedChannelRef.current = SEEDED_CHANNELS[0];
       }
     } catch (err) {
-      setChannels(SEEDED_CHANNELS);
-      setSelectedChannel(SEEDED_CHANNELS[0]);
-      selectedChannelRef.current = SEEDED_CHANNELS[0];
+      setChannels([]);
+      setSelectedChannel(null);
+      selectedChannelRef.current = null;
+      setChannelsError(
+        err.response?.data?.message || "Couldn't load channels. Please try again.",
+      );
     } finally {
       setChannelsLoading(false);
     }

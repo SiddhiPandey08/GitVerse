@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getAllRepositories } from "../../api/repositories";
 import Navbar from "../navbar/Navbar";
@@ -36,22 +36,29 @@ export default function StarredRepos() {
   const [query, setQuery] = useState("");
   const userId = localStorage.getItem("userId");
 
-  useEffect(() => {
-    const fetchStarredRepos = async () => {
-      if (!userId) return;
-      try {
-        const response = await getAllRepositories();
-        const repos = response.data.repositories || response.data || [];
-        setStarredRepos(repos.filter((repo) => repo.isStarred === true));
-      } catch (err) {
-        console.error("Error fetching repositories:", err);
-        setError("Couldn't load starred repositories.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchStarredRepos();
+  const fetchStarredRepos = useCallback(async () => {
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const response = await getAllRepositories();
+      const repos = response.data.repositories || response.data || [];
+      setStarredRepos(repos.filter((repo) => repo.isStarred === true));
+    } catch (err) {
+      console.error("Error fetching repositories:", err);
+      setStarredRepos([]);
+      setError("Couldn't load starred repositories.");
+    } finally {
+      setLoading(false);
+    }
   }, [userId]);
+
+  useEffect(() => {
+    fetchStarredRepos();
+  }, [fetchStarredRepos]);
 
   const filtered = query.trim()
     ? starredRepos.filter(
@@ -139,7 +146,7 @@ export default function StarredRepos() {
           <LoadingState message="Loading starred repositories…" />
         ) : error ? (
           <div style={{ padding: 24 }}>
-            <ErrorState message={error} onRetry={() => window.location.reload()} />
+            <ErrorState message={error} onRetry={fetchStarredRepos} />
           </div>
         ) : starredRepos.length === 0 ? (
           /* Empty state */

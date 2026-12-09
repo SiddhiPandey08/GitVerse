@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getRepository } from "../api/repositories";
 import { getRepoById } from "../seed/seed";
+import { seedDataEnabled } from "../utils/seedData";
 
 const repoCache = new Map(); // repoId -> repository data
 
@@ -26,7 +27,7 @@ export default function useRepository(repoId) {
       setState((current) => ({ ...current, loading: true, error: "" }));
     }
 
-    const seedRepo = getRepoById(repoId);
+    const seedRepo = seedDataEnabled ? getRepoById(repoId) : null;
 
     try {
       const isMongoId = /^[0-9a-fA-F]{24}$/.test(repoId);
@@ -36,7 +37,18 @@ export default function useRepository(repoId) {
       }
 
       const response = await getRepository(repoId);
-      const repoData = response.data?.repository || response.data || seedRepo;
+      const repoData =
+        response.data?.repository ||
+        response.data ||
+        (seedDataEnabled ? seedRepo : null);
+      if (!repoData) {
+        setState({
+          data: null,
+          loading: false,
+          error: "Repository not found, or you don't have access",
+        });
+        return;
+      }
       repoCache.set(repoId, repoData);
       setState({ data: repoData, loading: false, error: "" });
     } catch (error) {

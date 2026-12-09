@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getRepositoriesForCurrentUser } from "../../api/repositories";
 import { getUserProfile } from "../../api/users";
@@ -45,23 +45,30 @@ export default function Profile() {
   const userId = localStorage.getItem("userId");
   const [userRepos, setUserRepos] = useState([]);
   const [loadingRepos, setLoadingRepos] = useState(true);
+  const [reposError, setReposError] = useState("");
   const [profileError, setProfileError] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchUserRepos = async () => {
-      if (!userId) return;
-      try {
-        const repositories = await getRepositoriesForCurrentUser(userId);
-        setUserRepos(repositories);
-      } catch (err) {
-        console.error("Cannot fetch user repositories:", err);
-      } finally {
-        setLoadingRepos(false);
-      }
-    };
-    fetchUserRepos();
+  const fetchUserRepos = useCallback(async () => {
+    if (!userId) return;
+    setLoadingRepos(true);
+    setReposError("");
+    try {
+      const repositories = await getRepositoriesForCurrentUser(userId);
+      setUserRepos(repositories);
+    } catch (err) {
+      setUserRepos([]);
+      setReposError(
+        err.response?.data?.message || "Couldn't load repositories. Please try again.",
+      );
+    } finally {
+      setLoadingRepos(false);
+    }
   }, [userId]);
+
+  useEffect(() => {
+    fetchUserRepos();
+  }, [fetchUserRepos]);
 
   useEffect(() => {
     const fetchUserDetails = async () => {
@@ -217,7 +224,9 @@ export default function Profile() {
           <section style={{ marginBottom: 32 }}>
             <div className="kp-section-label">Your Repositories</div>
 
-            {loadingRepos ? (
+            {reposError ? (
+              <ErrorState message={reposError} onRetry={fetchUserRepos} />
+            ) : loadingRepos ? (
               <p style={{ fontSize: 14, color: "var(--text-muted,#8b949e)" }}>Loading repositories…</p>
             ) : userRepos.length === 0 ? (
               <div className="kp-card" style={{ padding: "32px", textAlign: "center" }}>

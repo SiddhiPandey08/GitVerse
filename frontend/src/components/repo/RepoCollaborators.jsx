@@ -18,6 +18,7 @@ import {
 } from "@mui/material";
 import { Link, useParams } from "react-router-dom";
 import { getRepoById } from "../../seed/seed";
+import { seedDataEnabled } from "../../utils/seedData";
 import CharacterAvatar from "../common/CharacterAvatar";
 import {
   listCollaborators,
@@ -66,11 +67,11 @@ export default function RepoCollaborators({
     setLoading(true);
     setError("");
 
-    const seedRepo = getRepoById(repoId);
+    const seedRepo = seedDataEnabled ? getRepoById(repoId) : null;
     const seedCollabs = seedRepo?.collaborators || [];
     const isMongoId = /^[0-9a-fA-F]{24}$/.test(repoId);
 
-    if (!isMongoId) {
+    if (!isMongoId && seedDataEnabled) {
       setCollaborators(seedCollabs);
       setLoading(false);
       return;
@@ -78,12 +79,14 @@ export default function RepoCollaborators({
 
     try {
       const res = await listCollaborators(repoId);
-      setCollaborators(res.data?.collaborators || seedCollabs);
+      const list = res.data?.collaborators || [];
+      setCollaborators(list.length === 0 && seedDataEnabled ? seedCollabs : list);
     } catch (err) {
       if (err.response?.status === 403) {
         setError("Only repository owners can view the detailed collaborators management list.");
       } else {
-        setCollaborators(seedCollabs);
+        setCollaborators([]);
+        setError(err.response?.data?.message || "Couldn't load collaborators. Please try again.");
       }
     } finally {
       setLoading(false);

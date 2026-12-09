@@ -264,8 +264,17 @@ export const getRepositoryByOwner = async (req, res) => {
 export const getRepositoriesForCurrUser = async (req, res) => {
   const { currUserId } = req.params;
   try {
+    if (!mongoose.isValidObjectId(currUserId)) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
     if (!sameId(currUserId, req.user._id)) {
       return res.status(403).json({ message: "You can only list your own repositories" });
+    }
+
+    const user = await User.findById(currUserId).select("_id");
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
     }
 
     // Fetch owned repos and collaborator repos in parallel for speed.
@@ -277,10 +286,6 @@ export const getRepositoriesForCurrUser = async (req, res) => {
         .populate("issues")
         .populate("owner", "-password"),
     ]);
-
-    if (ownedRepos.length === 0 && collabRepos.length === 0) {
-      return res.status(404).json({ message: "Repository not found" });
-    }
 
     // Tag each repo with the caller's role before merging into one list.
     const withRole = [

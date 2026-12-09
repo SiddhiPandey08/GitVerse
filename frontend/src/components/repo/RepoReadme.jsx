@@ -12,6 +12,7 @@ import {
   SEEDED_FILE_CONTENTS_BY_REPO,
   getRepoById,
 } from "../../seed/seed";
+import { seedDataEnabled } from "../../utils/seedData";
 
 const README_RE = /^readme(\.md|\.markdown|\.txt)?$/i;
 const isMarkdown = (name) => /\.(md|markdown)$/i.test(name);
@@ -133,7 +134,7 @@ export default function RepoReadme({
 
     const loadReadme = async () => {
       try {
-        if (!/^[0-9a-fA-F]{24}$/.test(repoId || "")) {
+        if (!/^[0-9a-fA-F]{24}$/.test(repoId || "") && seedDataEnabled) {
           const seededRepo = getRepoById(repoId);
           const readme = findReadme(seededRepo?.files || [], folder);
           const text =
@@ -148,6 +149,10 @@ export default function RepoReadme({
                 : { status: "none" },
             );
           }
+          return;
+        }
+        if (!/^[0-9a-fA-F]{24}$/.test(repoId || "")) {
+          if (!cancelled) setState({ status: "none" });
           return;
         }
 
