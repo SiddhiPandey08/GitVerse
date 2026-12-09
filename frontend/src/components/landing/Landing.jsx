@@ -1272,8 +1272,8 @@ export default function LandingPage() {
         </section>
 
         {/* ============================================================
-            4. GITV CLI  (pinned by GSAP: 100vh of scroll per step)
-        ============================================================ */}
+    4. GITV CLI  (pinned by GSAP: 100vh of scroll per step)
+============================================================ */}
         <section
           id="cli"
           ref={cliSectionRef}
@@ -1359,18 +1359,20 @@ export default function LandingPage() {
                 />
               </div>
 
-              {/* RIGHT: TERMINAL + FOOTER */}
+              {/* RIGHT: HELP / SETUP NOTE (now spans the remaining 5 columns) */}
               <div
-                className="flex flex-col gap-1 px-1 text-xs gv-font-mono"
+                className="lg:col-span-5 flex flex-col gap-2 px-1 text-xs gv-font-mono"
                 style={{ color: "var(--fg-muted)" }}
               >
-                <div className="flex items-center gap-2">
-                  <code>gitv --help</code>
-                  <code>gitv --version</code>
+                <div className="flex flex-wrap items-center gap-2">
+                  <code className="whitespace-nowrap">gitv --help</code>
+                  <code className="whitespace-nowrap">gitv --version</code>
                 </div>
-                <p>
-                  First time? Run <code>npm run setup</code> inside the backend folder
-                  to get the <code>gitv</code> command.
+                <p className="leading-relaxed">
+                  First time? Run{" "}
+                  <code className="whitespace-nowrap">npm run setup</code> inside the
+                  backend folder to get the{" "}
+                  <code className="whitespace-nowrap">gitv</code> command.
                 </p>
               </div>
             </div>
