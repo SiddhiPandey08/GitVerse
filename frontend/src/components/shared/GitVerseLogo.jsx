@@ -1,5 +1,4 @@
-export const MASCOT_LOGO_SRC = "/mascot-logo.jpg";
-
+import MASCOT_LOGO_SRC from "../../assets/logo.png";
 export default function GitVerseLogo({
   className = "",
   iconClassName = "w-8 h-8",
@@ -14,7 +13,7 @@ export default function GitVerseLogo({
         className={`aspect-square object-contain shrink-0 select-none ${iconClassName}`}
         decoding="async"
       />
-      {showName && <span className="font-pixel font-bold">GitVerse</span>}
+      {/* {showName && <span className="font-pixel font-bold">GitVerse</span>} */}
     </span>
   );
 }

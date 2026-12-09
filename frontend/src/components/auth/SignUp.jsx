@@ -11,10 +11,9 @@ import AuthMarqueeLayout from "./AuthMarqueeLayout";
 export default function SignUp() {
   const theme = useTheme();
   const { setCurrUser } = useAuth();
-  const isDark = theme.palette.mode === "dark";
 
-  const sunsetColor = isDark ? "#eb8a6c" : "#c86d51";
-  const greenColor = isDark ? "#7bc490" : "#4a7c59";
+  const sunsetColor = "#c86d51";
+  const greenColor = "#4a7c59";
 
   const [email, setEmail] = React.useState("");
   const [username, setUserName] = React.useState("");
@@ -86,7 +85,7 @@ export default function SignUp() {
     } catch (error) {
       console.error(error);
       setSubmitError(
-        error.response?.data?.message || "Sign up failed. Please try again."
+        error.response?.data?.message || "Sign up failed. Please try again.",
       );
       setLoading(false);
     }
@@ -101,6 +100,7 @@ export default function SignUp() {
     "& .MuiOutlinedInput-root": {
       fontFamily: "monospace",
       fontSize: "0.9rem",
+      backgroundColor: "#ffffff",
       "&:hover .MuiOutlinedInput-notchedOutline": {
         borderColor: greenColor,
       },
@@ -203,7 +203,7 @@ export default function SignUp() {
             color: "#ffffff",
             boxShadow: "none",
             "&:hover": {
-              backgroundColor: isDark ? "#d9785b" : "#b55d42",
+              backgroundColor: "#b55d42",
               boxShadow: "none",
             },
           }}

@@ -165,13 +165,12 @@ const CLI_STEPS = [
       },
     ],
     terminal: [
-      // match the shape of the other steps' terminal arrays
       "$ gitv clone 64f1c0ab12cd34ef56a7b8c9 --api https://gitverse-xoti.onrender.com",
-      'Cloning into "my-project" ...',
-      "Repository initialized and linked to repo 64f1c0ab12cd34ef56a7b8c9.",
-      "Logged in successfully.",
-      "Pulled index.js (commit 3a9f...)",
-      "Pull complete.",
+      '✓ Cloning into "my-project"',
+      "✓ Repository linked to 64f1c0ab12cd34ef56a7b8c9",
+      "✓ Logged in successfully",
+      "✓ Pulled index.js (3a9f...)",
+      "✓ Pull complete",
     ],
   },
   {
@@ -204,6 +203,23 @@ const CLI_STEPS = [
       "✓ 4b19e02 feat: rtc screen share",
       "$ gitv revert 4b19e02",
       "✓ Reverted to 4b19e02",
+    ],
+  },
+  {
+    title: "Help",
+    description:
+      "First time? Run npm run setup inside the backend folder to get the gitv command, then check it works.",
+    commands: [
+      { cmd: "gitv --help", desc: "List every command and its options" },
+      { cmd: "gitv --version", desc: "Print the installed gitv version" },
+    ],
+    terminal: [
+      "$ npm run setup",
+      "✓ gitv command installed",
+      "$ gitv --version",
+      "✓ gitv 1.0.0",
+      "$ gitv --help",
+      "✓ Usage: gitv <command> [options]",
     ],
   },
 ];
@@ -1359,21 +1375,31 @@ export default function LandingPage() {
                 />
               </div>
 
-              {/* RIGHT: HELP / SETUP NOTE (now spans the remaining 5 columns) */}
-              <div
-                className="lg:col-span-5 flex flex-col gap-2 px-1 text-xs gv-font-mono"
-                style={{ color: "var(--fg-muted)" }}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <code className="whitespace-nowrap">gitv --help</code>
-                  <code className="whitespace-nowrap">gitv --version</code>
+              {/* RIGHT: TERMINAL + FOOTER */}
+              <div className="lg:col-span-5 flex flex-col gap-3">
+                <div
+                  className="gv-box p-3"
+                  style={{ backgroundColor: "var(--surface)" }}
+                >
+                  <div
+                    className="gv-font-mono text-xs sm:text-sm leading-relaxed px-4 py-3 border-2 overflow-y-auto"
+                    style={{
+                      backgroundColor: "#0a0607",
+                      borderColor: "var(--border)",
+                      maxHeight: pinned ? "52vh" : "none",
+                    }}
+                  >
+                    {CLI_STEPS[activeCli].terminal.map((line, i) => (
+                      <div
+                        key={`${activeCli}-${i}`}
+                        className="break-all"
+                        style={{ color: line.startsWith("$") ? "#e8935a" : "#8fd694" }}
+                      >
+                        {line}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <p className="leading-relaxed">
-                  First time? Run{" "}
-                  <code className="whitespace-nowrap">npm run setup</code> inside the
-                  backend folder to get the{" "}
-                  <code className="whitespace-nowrap">gitv</code> command.
-                </p>
               </div>
             </div>
           </div>

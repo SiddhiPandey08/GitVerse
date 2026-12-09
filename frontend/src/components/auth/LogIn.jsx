@@ -13,10 +13,9 @@ export default function SignIn() {
   const theme = useTheme();
   const navigate = useNavigate();
   const { setCurrUser } = useAuth();
-  const isDark = theme.palette.mode === "dark";
 
-  const sunsetColor = isDark ? "#eb8a6c" : "#c86d51";
-  const greenColor = isDark ? "#7bc490" : "#4a7c59";
+  const sunsetColor = "#c86d51";
+  const greenColor = "#4a7c59";
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -76,7 +75,7 @@ export default function SignIn() {
     } catch (error) {
       console.error(error);
       setSubmitError(
-        error.response?.data?.message || "Login failed. Check your credentials."
+        error.response?.data?.message || "Login failed. Check your credentials.",
       );
       setLoading(false);
     }
@@ -91,6 +90,7 @@ export default function SignIn() {
     "& .MuiOutlinedInput-root": {
       fontFamily: "monospace",
       fontSize: "0.9rem",
+      backgroundColor: "#ffffff",
       "&:hover .MuiOutlinedInput-notchedOutline": {
         borderColor: greenColor,
       },
@@ -179,7 +179,7 @@ export default function SignIn() {
             color: "#ffffff",
             boxShadow: "none",
             "&:hover": {
-              backgroundColor: isDark ? "#d9785b" : "#b55d42",
+              backgroundColor: "#b55d42",
               boxShadow: "none",
             },
           }}
