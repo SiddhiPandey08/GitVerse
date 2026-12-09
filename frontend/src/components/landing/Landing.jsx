@@ -151,6 +151,30 @@ const CLI_STEPS = [
     ],
   },
   {
+    title: "Clone",
+    description:
+      "Copy a repository into a new folder in one command. It sets up the folder, asks you to sign in, and pulls every file.",
+    commands: [
+      {
+        cmd: "gitv clone <repoId> --api <url>",
+        desc: "Create the folder, link it and pull all files",
+      },
+      {
+        cmd: "gitv login",
+        desc: "Prompted automatically during clone if needed",
+      },
+    ],
+    terminal: [
+      // match the shape of the other steps' terminal arrays
+      "$ gitv clone 64f1c0ab12cd34ef56a7b8c9 --api https://gitverse-xoti.onrender.com",
+      'Cloning into "my-project" ...',
+      "Repository initialized and linked to repo 64f1c0ab12cd34ef56a7b8c9.",
+      "Logged in successfully.",
+      "Pulled index.js (commit 3a9f...)",
+      "Pull complete.",
+    ],
+  },
+  {
     title: "Sync",
     description: "Send your work up, bring teammates' work down.",
     commands: [
@@ -164,6 +188,7 @@ const CLI_STEPS = [
       "✓ Up to date with origin",
     ],
   },
+
   {
     title: "Rewind",
     description: "Read the history and roll back to any commit.",
@@ -1264,8 +1289,8 @@ export default function LandingPage() {
               pinned ? "gv-stage-inner" : "space-y-5"
             }`}
           >
-            <SectionHeader title="Ten commands. Zero keys." highlight="Zero keys">
-              Init, commit, push and restore without leaving the terminal.
+            <SectionHeader title="Eleven commands. Zero keys." highlight="Zero keys">
+              Clone, commit, push and restore without leaving the terminal.
             </SectionHeader>
 
             {pinned && (
@@ -1335,17 +1360,18 @@ export default function LandingPage() {
               </div>
 
               {/* RIGHT: TERMINAL + FOOTER */}
-              <div className="lg:col-span-5 space-y-3">
-                <div className="gv-box p-4">
-                  <Terminal lines={CLI_STEPS[activeCli].terminal} runKey={activeCli} />
-                </div>
-                <div
-                  className="flex items-center gap-2 px-1 text-xs gv-font-mono"
-                  style={{ color: "var(--fg-muted)" }}
-                >
+              <div
+                className="flex flex-col gap-1 px-1 text-xs gv-font-mono"
+                style={{ color: "var(--fg-muted)" }}
+              >
+                <div className="flex items-center gap-2">
                   <code>gitv --help</code>
                   <code>gitv --version</code>
                 </div>
+                <p>
+                  First time? Run <code>npm run setup</code> inside the backend folder
+                  to get the <code>gitv</code> command.
+                </p>
               </div>
             </div>
           </div>

@@ -2,7 +2,6 @@
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 import dotenv from "dotenv";
-import { cloneRepo } from "./controllers/clone.js"
 
 // Load .env exactly once, silently. Remove any other dotenv.config() calls
 // in controllers/config files (e.g. aws-config.js) so it isn't repeated.
@@ -31,17 +30,40 @@ await yargs(hideBin(process.argv))
     }),
   )
   .command(
+    "clone <repoId>",
+    "Clone a repository into a new folder",
+    (y) =>
+      y
+        .positional("repoId", {
+          describe: "The MongoDB ID of the repository to clone",
+          type: "string",
+        })
+        .option("api", {
+          type: "string",
+          describe: "GitVerse API URL (saved in the cloned folder)",
+        }),
+    handler(async (argv) => {
+      const { cloneRepo } = await import("./controllers/clone.js");
+      await cloneRepo(argv.repoId, { api: argv.api });
+    }),
+  )
+  .command(
     "init <repoId>",
     "Initialize the application and link it to an existing repository",
     (y) =>
-      y.positional("repoId", {
-        describe:
-          "The MongoDB ID of an existing repository (create it via the web app first)",
-        type: "string",
-      }),
+      y
+        .positional("repoId", {
+          describe:
+            "The MongoDB ID of an existing repository (create it via the web app first)",
+          type: "string",
+        })
+        .option("api", {
+          type: "string",
+          describe: "GitVerse API URL (saved in .gitV/config.json)",
+        }),
     handler(async (argv) => {
       const { initRepo } = await import("./controllers/init.js");
-      await initRepo(argv.repoId);
+      await initRepo(argv.repoId, { api: argv.api });
     }),
   )
   .command(
@@ -145,19 +167,7 @@ await yargs(hideBin(process.argv))
       const { whoami } = await import("./controllers/whoami.js");
       await whoami();
     }),
-  );
-
-.command(
-  "clone <repoId>",
-  "Clone a repository into a new folder",
-  (yargs) =>
-    yargs
-      .positional("repoId", { type: "string", describe: "Repository ID" })
-      .option("api", { type: "string", describe: "GitVerse API URL" }),
-  async (argv) => {
-    await cloneRepo(argv.repoId, { api: argv.api });
-  },
-)
+  )
   .demandCommand(1, "You need to specify a command")
   .strict()
   .help()
