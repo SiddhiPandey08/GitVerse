@@ -13,7 +13,7 @@ const CreateRepository = lazy(() => import("./components/repo/CreateRepository")
 const NotFound = lazy(() => import("./components/common/NotFound"));
 const Forbidden = lazy(() => import("./components/common/Forbidden"));
 import RequireAuth from "./components/common/RequireAuth";
-const Landing = lazy(() => import("./components/landing/ImmersiveLanding"));
+const Landing = lazy(() => import("./components/landing/Landing"));
 const VideoMeet = lazy(() => import("./features/meeting/VideoMeet"));
 const PublicProfile = lazy(() => import("./components/user/PublicProfile"));
 const IssueDetail = lazy(() => import("./components/issue/IssueDetail"));

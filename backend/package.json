@@ -3,7 +3,11 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
+  "bin": {
+    "gitv": "./index.js"
+  },
   "scripts": {
+    "setup": "npm install && npm link",
     "start": "node index.js launch",
     "seed": "node seed/seed.js",
     "migrate:commit-snapshots": "node scripts/migrateCommitSnapshots.js"

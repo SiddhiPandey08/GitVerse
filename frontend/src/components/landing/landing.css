@@ -1,0 +1,590 @@
+/* ==========================================================================
+   GITVERSE — KOMOREBI ALTERNATING LIGHT & DARK PIXEL SYSTEM
+   Fonts: Pixelify Sans, JetBrains Mono, Inter
+   (load them in index.html with display=swap)
+   ========================================================================== */
+
+:root {
+  --gv-radius: 0px;
+  --gv-border-w: 2px;
+  --gv-shadow-offset: 4px;
+  --gv-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Komorebi 4-Atmosphere Accents (4.5:1+ WCAG verified) */
+  --sakura-accent: #d93b68;
+  --sakura-accent-fg: #ffffff;
+  --sakura-bright: #ff759b;
+  --sakura-bright-fg: #14080c;
+
+  --matcha-accent: #38762d;
+  --matcha-accent-fg: #ffffff;
+  --matcha-bright: #7ad665;
+  --matcha-bright-fg: #0b1609;
+
+  --rainy-accent: #2463a6;
+  --rainy-accent-fg: #ffffff;
+  --rainy-bright: #6bb2ff;
+  --rainy-bright-fg: #08121e;
+
+  --sunset-accent: #c44714;
+  --sunset-accent-fg: #ffffff;
+  --sunset-bright: #ff8b52;
+  --sunset-bright-fg: #190b04;
+}
+
+html {
+  scroll-behavior: auto;
+}
+
+/* ==========================================================================
+   ALTERNATING LIGHT & DARK SECTION PALETTES
+   ========================================================================== */
+
+/* 1. Hero — Matcha Light */
+.sec-matcha-light {
+  --bg: #f4f8f1;
+  --surface: #ffffff;
+  --surface-alt: #e4efe0;
+  --code-bg: #e4efe0;
+  --border: #182416;
+  --fg: #131c12;
+  --fg-muted: #344732;
+  --accent: var(--matcha-accent);
+  --accent-fg: var(--matcha-accent-fg);
+  --shadow: #182416;
+  --dot: #d3e5cc;
+}
+
+/* 2. Snapshots & Diffs — Rainy Dark */
+.sec-rainy-dark {
+  --bg: #0f1620;
+  --surface: #172231;
+  --surface-alt: #202f44;
+  --code-bg: #202f44;
+  --border: #cbd5e1;
+  --fg: #f8fafc;
+  --fg-muted: #cbd5e1;
+  --accent: var(--rainy-bright);
+  --accent-fg: var(--rainy-bright-fg);
+  --shadow: #6bb2ff;
+  --dot: #1c293b;
+}
+
+/* 3. Chat & WebRTC — Sunset Light */
+.sec-sunset-light {
+  --bg: #fff7f0;
+  --surface: #ffffff;
+  --surface-alt: #ffebd9;
+  --code-bg: #ffebd9;
+  --border: #2e180e;
+  --fg: #1f1009;
+  --fg-muted: #4f2c1d;
+  --accent: var(--sunset-accent);
+  --accent-fg: var(--sunset-accent-fg);
+  --shadow: #2e180e;
+  --dot: #f5dcc6;
+}
+
+/* 4. gitv CLI — Sakura Dark */
+.sec-sakura-dark {
+  --bg: #181014;
+  --surface: #24171e;
+  --surface-alt: #33202a;
+  --code-bg: #33202a;
+  --border: #f4c2d0;
+  --fg: #fff5f8;
+  --fg-muted: #e5c3ce;
+  --accent: var(--sakura-bright);
+  --accent-fg: var(--sakura-bright-fg);
+  --shadow: #ff759b;
+  --dot: #2b1b23;
+}
+
+/* 5. Roles Matrix — Matcha Light */
+.sec-roles-light {
+  --bg: #f6f9f4;
+  --surface: #ffffff;
+  --surface-alt: #e7f0e3;
+  --code-bg: #e7f0e3;
+  --border: #182416;
+  --fg: #131c12;
+  --fg-muted: #344732;
+  --accent: var(--matcha-accent);
+  --accent-fg: var(--matcha-accent-fg);
+  --shadow: #182416;
+  --dot: #dae8d4;
+}
+
+/* 6. Visual Architecture — Rainy Dark */
+.sec-arch-dark {
+  --bg: #0e151f;
+  --surface: #16202e;
+  --surface-alt: #1f2d40;
+  --code-bg: #1f2d40;
+  --border: #cbd5e1;
+  --fg: #f8fafc;
+  --fg-muted: #cbd5e1;
+  --accent: var(--rainy-bright);
+  --accent-fg: var(--rainy-bright-fg);
+  --shadow: #7ad665;
+  --dot: #1a2636;
+}
+
+/* ==========================================================================
+   BASE & GLOBAL CODE/PRE RESET
+   ========================================================================== */
+.gv-section {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  scroll-margin-top: 74px;
+  background-color: var(--bg);
+  color: var(--fg);
+  border-bottom: 2px solid var(--border);
+}
+
+.gv-dots {
+  position: absolute;
+  inset: -96px 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(var(--dot) 2px, transparent 2px);
+  background-size: 24px 24px;
+  will-change: transform;
+}
+
+.gv-section code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.875em;
+  background-color: var(--code-bg) !important;
+  color: var(--fg) !important;
+  border: 1px solid var(--border);
+  padding: 0.1rem 0.35rem;
+  border-radius: 0px;
+}
+
+.gv-section pre {
+  background-color: transparent !important;
+  color: inherit !important;
+  border: none !important;
+  margin: 0;
+  padding: 0;
+}
+
+.gv-font-pixel {
+  font-family: "Pixelify Sans", sans-serif;
+}
+
+.gv-font-mono {
+  font-family: "JetBrains Mono", monospace;
+}
+
+.gv-font-sans {
+  font-family: "Inter", sans-serif;
+}
+
+/* ==========================================================================
+   PINNED SCROLL TRACKS
+   ========================================================================== */
+@media (min-width: 1024px) and (min-height: 720px) {
+  .gv-track-rooms {
+    height: 240vh;
+  }
+  .gv-track-cli {
+    height: 260vh;
+  }
+  .gv-sticky {
+    position: sticky;
+    top: 76px;
+  }
+}
+
+/* ==========================================================================
+   PIXEL CONTAINERS & BUTTONS
+   ========================================================================== */
+.gv-box {
+  background-color: var(--surface);
+  color: var(--fg);
+  border: var(--gv-border-w) solid var(--border);
+  border-radius: var(--gv-radius);
+  box-shadow: var(--gv-shadow-offset) var(--gv-shadow-offset) 0px var(--shadow);
+  transition:
+    transform 0.2s var(--gv-ease),
+    box-shadow 0.2s var(--gv-ease),
+    background-color 0.2s var(--gv-ease),
+    border-color 0.2s var(--gv-ease);
+}
+
+.gv-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: "Pixelify Sans", sans-serif;
+  font-weight: 700;
+  border: 2px solid var(--border);
+  border-radius: 0px;
+  box-shadow: 4px 4px 0px var(--shadow);
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+  transition:
+    transform 0.15s var(--gv-ease),
+    box-shadow 0.15s var(--gv-ease);
+}
+
+.gv-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px var(--shadow);
+}
+
+.gv-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0px var(--shadow);
+}
+
+.gv-btn-accent {
+  background-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.gv-btn-surface {
+  background-color: var(--surface);
+  color: var(--fg);
+}
+
+.gv-lift:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: 7px 7px 0px var(--shadow);
+}
+
+.gv-row {
+  transition: background-color 0.2s ease;
+}
+
+.gv-row:hover {
+  background-color: var(--surface-alt);
+}
+
+.gv-step:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px var(--shadow);
+}
+
+.gv-step-active {
+  transform: translate(-3px, -3px);
+  box-shadow: 7px 7px 0px var(--shadow);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent, #2463a6);
+  outline-offset: 3px;
+}
+
+/* ==========================================================================
+   SMALL ANIMATIONS
+   ========================================================================== */
+@keyframes gv-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.gv-bob {
+  animation: gv-bob 1.2s steps(2, jump-none) infinite;
+}
+
+@keyframes gv-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.gv-caret {
+  display: inline-block;
+  width: 0.6em;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: currentColor;
+  animation: gv-blink 1s steps(1) infinite;
+}
+
+/* ==========================================================================
+   TICKED ROLES MATRIX TABLE
+   ========================================================================== */
+.gv-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: 4px 4px 0px var(--shadow);
+}
+
+.gv-matrix th,
+.gv-matrix td {
+  border: 2px solid var(--border);
+  padding: 0.9rem 1rem;
+  text-align: left;
+}
+
+.gv-matrix thead th {
+  background-color: var(--surface-alt);
+  font-family: "Pixelify Sans", sans-serif;
+  font-size: 1.15rem;
+}
+
+.gv-matrix tbody tr {
+  transition: background-color 0.2s ease;
+}
+
+.gv-matrix tbody tr:hover {
+  background-color: var(--surface-alt);
+}
+
+/* ==========================================================================
+   ARCHITECTURE CONNECTOR LINES
+   ========================================================================== */
+.gv-pipe-h {
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--border) 0px,
+    var(--border) 8px,
+    transparent 8px,
+    transparent 14px
+  );
+  background-size: 14px 100%;
+}
+
+.gv-pipe-v {
+  width: 3px;
+  background: repeating-linear-gradient(
+    180deg,
+    var(--border) 0px,
+    var(--border) 8px,
+    transparent 8px,
+    transparent 14px
+  );
+  background-size: 100% 14px;
+}
+
+@keyframes gv-flow-h {
+  to {
+    background-position: 14px 0;
+  }
+}
+
+@keyframes gv-flow-v {
+  to {
+    background-position: 0 14px;
+  }
+}
+
+.gv-flow-h {
+  animation: gv-flow-h 0.6s linear infinite;
+}
+
+.gv-flow-v {
+  animation: gv-flow-v 0.6s linear infinite;
+}
+
+/* ==========================================================================
+   REDUCED MOTION
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .gv-bob,
+  .gv-caret,
+  .gv-flow-h,
+  .gv-flow-v {
+    animation: none;
+  }
+  .gv-btn,
+  .gv-box,
+  .gv-dock,
+  .gv-lift,
+  .gv-step,
+  .gv-step-active {
+    transition: none;
+  }
+}
+.gv-section h1,
+.gv-section h2,
+.gv-section h3,
+.gv-section h4 {
+  color: var(--fg);
+}
+/* ==========================================================================
+   CREATIVE WINDOW HEADER & CONNECTED WORKSPACE FRAMES
+   ========================================================================== */
+.gv-font-pixel {
+  font-family: "Pixelify Sans", sans-serif;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "clig" 0;
+}
+
+.gv-header-frame {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  background-color: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: 5px 5px 0px var(--shadow);
+  overflow: hidden;
+}
+
+.gv-header-index {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem 1.5rem;
+  background-color: var(--accent);
+  color: var(--accent-fg);
+  border-right: 2px solid var(--border);
+  font-family: "Pixelify Sans", sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  line-height: 1;
+  user-select: none;
+}
+
+.gv-header-body {
+  position: relative;
+  padding: 1.25rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+/* Connected Split-Window Frame (for Chat + WebRTC) */
+.gv-split-window {
+  display: grid;
+  grid-template-columns: 1fr;
+  background-color: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: 5px 5px 0px var(--shadow);
+}
+
+@media (min-width: 1024px) {
+  .gv-split-window {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gv-split-window > :first-child {
+    border-right: 2px solid var(--border);
+  }
+}
+.gv-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: max-content;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 50;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: #fff;
+  border: 2px solid #18181b;
+  box-shadow: 4px 4px 0 #18181b;
+}
+.gv-dock-item {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: #18181b;
+  text-decoration: none;
+}
+.gv-dock-item[aria-current="true"] {
+  color: #fff;
+}
+.gv-dock-pill {
+  position: absolute;
+  inset: 0;
+  background: var(--matcha-accent);
+  border: 2px solid #18181b;
+}
+.gv-dock-launch {
+  background: var(--rainy-accent);
+  color: #fff;
+  border: 2px solid #18181b;
+  margin-left: 4px;
+}
+.gv-dock-item::after {
+  content: attr(data-label);
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translate(-50%, 4px);
+  white-space: nowrap;
+  padding: 4px 8px;
+  font: 600 12px/1 monospace;
+  background: #18181b;
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.gv-dock-item:hover::after,
+.gv-dock-item:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+/* landing.css — put this after your existing .gv-section rule */
+
+.gv-hl {
+  box-shadow: inset 0 -0.32em 0 var(--accent); /* solid marker underline, no gradient or glow */
+  padding: 0 0.1em;
+  margin: 0 -0.1em;
+}
+.gv-header-index {
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  line-height: 1;
+}
+.gv-section {
+  position: relative;
+  overflow: clip;
+} /* clip, not hidden, so sticky works */
+.gv-section[data-stage] {
+  scroll-margin-top: 0;
+  height: 100svh;
+}
+.gv-stage-inner {
+  padding-top: clamp(1rem, 3vh, 2.5rem);
+  padding-bottom: clamp(4.5rem, 11vh, 6rem);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 2vh, 1.5rem);
+}
+@media (min-width: 1024px) and (max-height: 800px) {
+  .gv-section[data-stage] h2 {
+    font-size: clamp(2rem, 6vh, 3rem);
+  }
+}
+.gv-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--fg);
+  text-decoration: none;
+  transition:
+    transform 0.15s var(--gv-ease),
+    color 0.15s var(--gv-ease);
+}
+.gv-footer-link:hover {
+  transform: translate(-2px, -2px);
+  color: var(--accent);
+}

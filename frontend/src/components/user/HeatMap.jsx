@@ -2,12 +2,17 @@ import { useEffect, useState } from "react";
 import HeatMap from "@uiw/react-heat-map";
 import { getUserActivity } from "../../api/activity";
 
-export default function HeatMapProfile({ userId }) {
-  const [activityData, setActivityData] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function HeatMapProfile({ userId, data }) {
+  const [activityData, setActivityData] = useState(() => data || []);
+  const [loading, setLoading] = useState(!data);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (data) {
+      setActivityData(data);
+      setLoading(false);
+      return;
+    }
     if (!userId) return;
 
     const fetchActivityData = async () => {
@@ -23,14 +28,14 @@ export default function HeatMapProfile({ userId }) {
     };
 
     fetchActivityData();
-  }, [userId]);
+  }, [userId, data]);
 
   const panelColors = {
     0: "var(--bg-subtle)",
-    2: "var(--accent-secondary-soft)",
-    5: "var(--accent-secondary)",
-    10: "var(--accent-warm)",
-    15: "var(--accent-primary)",
+    2: "color-mix(in srgb, var(--gv-surface, var(--bg-surface)) 75%, var(--gv-primary, var(--accent-primary)) 25%)",
+    5: "color-mix(in srgb, var(--gv-surface, var(--bg-surface)) 50%, var(--gv-primary, var(--accent-primary)) 50%)",
+    10: "color-mix(in srgb, var(--gv-surface, var(--bg-surface)) 25%, var(--gv-primary, var(--accent-primary)) 75%)",
+    15: "var(--gv-primary, var(--accent-primary))",
   };
   if (loading) return <p className="empty-state">Loading activity...</p>;
   if (error) return <p className="empty-state">{error}</p>;

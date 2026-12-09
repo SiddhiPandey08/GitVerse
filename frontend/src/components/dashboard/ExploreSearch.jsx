@@ -300,8 +300,7 @@ export default function ExploreSearch({
                         onClick={() => onToggleStar?.(r)}
                         className="komorebi-btn px-2.5 py-1 text-xs font-mono-code"
                       >
-                        <PixelIcon name="star" size={14} fill={starred ? "currentColor" : "none"} />
-                        {starred ? "Starred" : "Star"}
+                        <PixelIcon name="star" size={14} fill={starred ? "yellow" : ""} />
                       </button>
                       <button
                         type="button"

@@ -481,7 +481,7 @@ export default function Dashboard() {
         if (
           !previous ||
           (repo.starCount ?? repo.starsCount ?? 0) >
-            (previous.starCount ?? previous.starsCount ?? 0)
+          (previous.starCount ?? previous.starsCount ?? 0)
         ) {
           byOwnerAndName.set(key, repo);
         }
@@ -623,10 +623,10 @@ export default function Dashboard() {
       prev.map((item) =>
         item.id === feedId
           ? {
-              ...item,
-              reacted: !item.reacted,
-              reactions: item.reacted ? item.reactions - 1 : item.reactions + 1,
-            }
+            ...item,
+            reacted: !item.reacted,
+            reactions: item.reacted ? item.reactions - 1 : item.reactions + 1,
+          }
           : item,
       ),
     );
@@ -730,15 +730,7 @@ export default function Dashboard() {
               <div>
                 <div className="font-pixel text-base font-bold leading-none flex items-center gap-1.5">
                   <span>GitVerse</span>
-                  <span
-                    className="text-xs font-mono-code px-1 py-0.5 rounded"
-                    style={{
-                      backgroundColor: "var(--accent-primary-soft)",
-                      color: "var(--accent-primary)",
-                    }}
-                  >
-                    .gitV
-                  </span>
+
                 </div>
                 <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                   @{currentUsername} / studio
@@ -746,13 +738,7 @@ export default function Dashboard() {
               </div>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              className="lg:hidden komorebi-btn px-2.5 py-1 text-xs"
-            >
-              Menu
-            </button>
+
           </div>
 
           {/* Collapsible Sidebar Body */}
@@ -804,9 +790,8 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setActiveNav("repositories")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${
-                  activeNav === "repositories" ? "nav-item-active" : "komorebi-nav-item"
-                }`}
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${activeNav === "repositories" ? "nav-item-active" : "komorebi-nav-item"
+                  }`}
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="repository" />
@@ -823,9 +808,8 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setActiveNav("explore")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${
-                  activeNav === "explore" ? "nav-item-active" : "komorebi-nav-item"
-                }`}
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${activeNav === "explore" ? "nav-item-active" : "komorebi-nav-item"
+                  }`}
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="explore" />
@@ -852,15 +836,13 @@ export default function Dashboard() {
                     : "Open a repo to see its commits and files"
                 }
                 onClick={() => setActiveNav("commits")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent ${
-                  activeWorkspace ? "cursor-pointer" : "opacity-40 cursor-not-allowed"
-                } ${
-                  activeNav === "commits" || activeNav === "snapshots"
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent ${activeWorkspace ? "cursor-pointer" : "opacity-40 cursor-not-allowed"
+                  } ${activeNav === "commits" || activeNav === "snapshots"
                     ? "nav-item-active"
                     : activeWorkspace
                       ? "komorebi-nav-item"
                       : ""
-                }`}
+                  }`}
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="commit" />
@@ -879,9 +861,8 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setActiveNav("issues")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${
-                  activeNav === "issues" ? "nav-item-active" : "komorebi-nav-item"
-                }`}
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${activeNav === "issues" ? "nav-item-active" : "komorebi-nav-item"
+                  }`}
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="issue" />
@@ -901,11 +882,10 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setActiveNav("studio")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${
-                  activeNav === "studio" || activeNav === "channels"
-                    ? "nav-item-active"
-                    : "komorebi-nav-item"
-                }`}
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${activeNav === "studio" || activeNav === "channels"
+                  ? "nav-item-active"
+                  : "komorebi-nav-item"
+                  }`}
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="channel" />
@@ -1247,9 +1227,8 @@ export default function Dashboard() {
                         key={f.id}
                         type="button"
                         onClick={() => setVisibilityFilter(f.id)}
-                        className={`komorebi-btn px-2.5 py-1 text-xs ${
-                          visibilityFilter === f.id ? "btn-primary-soft" : ""
-                        }`}
+                        className={`komorebi-btn px-2.5 py-1 text-xs ${visibilityFilter === f.id ? "btn-primary-soft" : ""
+                          }`}
                       >
                         {f.label}
                       </button>
@@ -1827,9 +1806,8 @@ export default function Dashboard() {
                             <button
                               type="button"
                               onClick={() => handleToggleFeedReaction(item.id)}
-                              className={`komorebi-btn px-2.5 py-0.5 text-xs font-mono-code flex items-center gap-1.5 ${
-                                item.reacted ? "btn-primary-soft" : ""
-                              }`}
+                              className={`komorebi-btn px-2.5 py-0.5 text-xs font-mono-code flex items-center gap-1.5 ${item.reacted ? "btn-primary-soft" : ""
+                                }`}
                             >
                               <span>✿</span>
                               <span>{item.reactions}</span>
@@ -1899,11 +1877,11 @@ export default function Dashboard() {
                       const displayedStarCount = Math.max(
                         0,
                         Number(starCount || 0) +
-                          (isStarred === Boolean(repo.isStarred)
-                            ? 0
-                            : isStarred
-                              ? 1
-                              : -1),
+                        (isStarred === Boolean(repo.isStarred)
+                          ? 0
+                          : isStarred
+                            ? 1
+                            : -1),
                       );
                       return (
                         <div
