@@ -178,11 +178,29 @@ function VideoMeetComponent() {
   const [mode, setMode] = useState(
     () => localStorage.getItem("komorebi_mode") || "light"
   );
+  const meetingThemeBeforeRef = useRef({ theme, mode });
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     document.documentElement.setAttribute("data-mode", mode);
   }, [theme, mode]);
+
+  useEffect(
+    () => () => {
+      const { theme: previousTheme, mode: previousMode } =
+        meetingThemeBeforeRef.current;
+      document.documentElement.setAttribute("data-theme", previousTheme);
+      document.documentElement.setAttribute("data-mode", previousMode);
+      localStorage.setItem("komorebi_theme", previousTheme);
+      localStorage.setItem("komorebi_mode", previousMode);
+      window.dispatchEvent(
+        new CustomEvent("komorebi-theme-change", {
+          detail: { theme: previousTheme, mode: previousMode },
+        }),
+      );
+    },
+    [],
+  );
 
   const handleToggleMode = () => {
     const next = mode === "light" ? "dark" : "light";
@@ -209,6 +227,8 @@ function VideoMeetComponent() {
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: "8px",
         padding: "8px 16px",
         background: "var(--bg-sidebar)",
         borderBottom: "1.5px solid var(--border-hairline)",
@@ -222,7 +242,15 @@ function VideoMeetComponent() {
         <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>({url})</span>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          flexWrap: "wrap",
+          gap: "8px",
+        }}
+      >
         <button
           type="button"
           onClick={handleToggleMode}
@@ -841,7 +869,6 @@ function VideoMeetComponent() {
             fontWeight: 600,
             textTransform: "none",
             color: "var(--rust)",
-            marginTop: "0.5rem",
           }}
         >
           Copy meeting link
@@ -859,7 +886,6 @@ function VideoMeetComponent() {
             padding: "12px",
             borderRadius: "10px",
             textTransform: "none",
-            marginTop: "8px",
             "&:hover": { background: "var(--sage)" },
           }}
         >
@@ -1222,7 +1248,7 @@ function VideoMeetComponent() {
         )}
       </div>
 
-      <div className={styles.controlBtn}>
+      <div className={`${styles.controlBtn} ${styles.leaveControl}`}>
         <IconButton
           aria-label="Leave call"
           onClick={handleEndCall}
@@ -1278,7 +1304,7 @@ function VideoMeetComponent() {
         </div>
       )}
 
-      <div className={styles.controlBtn}>
+      <div className={`${styles.controlBtn} ${styles.leaveControl}`}>
         <IconButton onClick={handleEndCall} className={styles.iconBtnEnd}>
           <CallEndIcon />
         </IconButton>

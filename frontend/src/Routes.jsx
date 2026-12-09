@@ -17,7 +17,7 @@ const Landing = lazy(() => import("./components/landing/Landing"));
 const VideoMeet = lazy(() => import("./features/meeting/VideoMeet"));
 const PublicProfile = lazy(() => import("./components/user/PublicProfile"));
 const IssueDetail = lazy(() => import("./components/issue/IssueDetail"));
-import LoadingState from "./components/common/LoadingState";
+import AppLoadingState from "./components/common/AppLoadingState";
 // Auth Context
 import { useAuth } from "./authContext";
 
@@ -175,11 +175,11 @@ const ProjectRoutes = () => {
   ]);
 
   if (loading) {
-    return <div role="status">Loading GitVerse...</div>;
+    return <AppLoadingState />;
   }
 
   return (
-    <Suspense fallback={<LoadingState message="Loading GitVerse..." />}>
+    <Suspense fallback={<AppLoadingState />}>
       {routes}
     </Suspense>
   );

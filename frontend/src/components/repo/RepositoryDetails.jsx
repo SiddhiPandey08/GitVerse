@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
+import { Popover } from "@mui/material";
 import {
   deleteRepository,
   toggleStar,
@@ -22,15 +23,11 @@ import useRepository from "../../hooks/useRepository";
 import useCommits from "../../hooks/useCommits";
 import useRepoMeetingContext from "../../hooks/useRepoMeetingContext";
 import useCollabRequests from "../../hooks/useCollabRequests";
-import LoadingState from "../common/LoadingState";
+import AppLoadingState from "../common/AppLoadingState";
 import ErrorState from "../common/ErrorState";
 import { REPO_TABS, VALID_REPO_TABS } from "../shared/navConfig";
 import PixelIcon from "../shared/PixelIcons";
-import {
-  cloneCommand,
-  copyToClipboard,
-  SETUP_NOTE,
-} from "../../utils/cliCommands";
+import { cloneCommand, copyToClipboard, SETUP_NOTE } from "../../utils/cliCommands";
 
 const [setupNoteBefore, setupNoteCommand, setupNoteAfter] = SETUP_NOTE.split("`");
 
@@ -101,6 +98,7 @@ export default function RepositoryDetails() {
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
   const [cloneCopied, setCloneCopied] = useState(false);
+  const [cloneAnchorEl, setCloneAnchorEl] = useState(null);
   const displayedRepo = repoOverride || repoData;
   const {
     isOwner,
@@ -284,11 +282,7 @@ export default function RepositoryDetails() {
   const isPublic = displayedRepo?.visibility === true;
 
   if (loading)
-    return (
-      <div className="komorebi-shell min-h-screen flex items-center justify-center">
-        <LoadingState message="Loading repository…" />
-      </div>
-    );
+    return <AppLoadingState message="Loading repository…" />;
 
   if (error || !repoData)
     return (
@@ -447,39 +441,75 @@ export default function RepositoryDetails() {
 
           {/* Action buttons */}
           <div
-            style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
+            style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}
           >
-            <div style={{ display: "grid", gap: 4 }}>
-              <div style={{ display: "flex", gap: 4 }}>
-                <code
-                  style={{
-                    fontFamily: "JetBrains Mono, monospace",
-                    fontSize: 12,
-                    padding: "6px 9px",
-                    border: "1.5px solid var(--border-hairline)",
-                    borderRadius: 3,
-                    background: "var(--bg-surface)",
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  {cloneCmd}
-                </code>
-                <button
-                  type="button"
-                  onClick={copyCloneCommand}
-                  aria-label="Copy clone command"
-                  title="Copy clone command"
-                  className="btn px-2 py-1 text-xs"
-                >
-                  {cloneCopied ? "Copied" : "Copy"}
-                </button>
+            <button
+              type="button"
+              onClick={(event) => setCloneAnchorEl(event.currentTarget)}
+              aria-controls={cloneAnchorEl ? "clone-command-popover" : undefined}
+              aria-haspopup="true"
+              aria-expanded={Boolean(cloneAnchorEl)}
+              className="btn px-3 py-1 text-xs"
+            >
+              Clone
+            </button>
+            <Popover
+              id="clone-command-popover"
+              open={Boolean(cloneAnchorEl)}
+              anchorEl={cloneAnchorEl}
+              onClose={() => setCloneAnchorEl(null)}
+              anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+              transformOrigin={{ vertical: "top", horizontal: "right" }}
+              PaperProps={{
+                sx: {
+                  p: 2,
+                  mt: 1,
+                  width: "min(420px, calc(100vw - 32px))",
+                  bgcolor: "var(--bg-surface)",
+                  color: "var(--text-primary)",
+                  border: "1px solid var(--border-hairline)",
+                  boxShadow: "var(--shadow-pixel)",
+                },
+              }}
+            >
+              <div style={{ display: "grid", gap: 12 }}>
+                <strong style={{ fontSize: 13 }}>Clone this repository</strong>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <code
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      overflowX: "auto",
+                      whiteSpace: "nowrap",
+                      fontFamily: "JetBrains Mono, monospace",
+                      fontSize: 12,
+                      padding: "8px 10px",
+                      border: "1.5px solid var(--border-hairline)",
+                      borderRadius: 3,
+                      background: "var(--bg-canvas)",
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    {cloneCmd}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={copyCloneCommand}
+                    aria-label="Copy clone command"
+                    title="Copy clone command"
+                    className="btn px-2 py-1 text-xs"
+                    style={{ flexShrink: 0 }}
+                  >
+                    {cloneCopied ? "Copied" : "Copy"}
+                  </button>
+                </div>
+                <small style={{ color: "var(--text-muted)" }}>
+                  {setupNoteBefore}
+                  <code>{setupNoteCommand}</code>
+                  {setupNoteAfter}
+                </small>
               </div>
-              <small style={{ color: "var(--text-muted)" }}>
-                {setupNoteBefore}
-                <code>{setupNoteCommand}</code>
-                {setupNoteAfter}
-              </small>
-            </div>
+            </Popover>
 
             {liveMeeting && (
               <span
