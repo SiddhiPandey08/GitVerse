@@ -396,12 +396,12 @@
   background: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-ui);
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
-.komorebi-shell :where(
-  [class~="text-xs"]
-) {
+.komorebi-shell :where([class~="text-xs"]) {
   font-size: 12px;
 }
 
@@ -419,13 +419,17 @@
   border-radius: 4px;
   background: var(--bg-surface);
   box-shadow: var(--shadow-pixel-sm);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .kp-card-hover:hover,
 .ks-card-hover:hover {
   border-color: var(--accent-warm);
-  box-shadow: var(--shadow-pixel), 0 0 18px var(--accent-warm-soft);
+  box-shadow:
+    var(--shadow-pixel),
+    0 0 18px var(--accent-warm-soft);
   cursor: pointer;
 }
 
@@ -439,7 +443,9 @@
   box-shadow: var(--shadow-pixel-sm);
   font: 500 13px var(--font-ui);
   cursor: pointer;
-  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease;
 }
 
 .kp-btn:hover,
@@ -591,12 +597,16 @@
 }
 
 .komorebi-card-hover {
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .komorebi-card-hover:hover {
   border-color: var(--accent-warm);
-  box-shadow: var(--shadow-pixel), 0 0 18px var(--accent-warm-soft);
+  box-shadow:
+    var(--shadow-pixel),
+    0 0 18px var(--accent-warm-soft);
 }
 
 .btn,
@@ -633,7 +643,10 @@
   font: 600 13px/1.35 var(--font-ui);
   text-decoration: none;
   cursor: pointer;
-  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.12s ease;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease,
+    filter 0.12s ease;
 }
 
 .btn,
@@ -701,13 +714,34 @@
   box-shadow: none;
 }
 
-.btn-primary-soft { --button-color: var(--btn-primary); --button-soft: var(--btn-primary-soft); }
-.btn-secondary-soft { --button-color: var(--btn-secondary); --button-soft: var(--btn-secondary-soft); }
-.btn-success-soft { --button-color: var(--btn-success); --button-soft: var(--btn-success-soft); }
-.btn-danger-soft { --button-color: var(--btn-danger); --button-soft: var(--btn-danger-soft); }
-.btn-warning-soft { --button-color: var(--btn-warning); --button-soft: var(--btn-warning-soft); }
-.btn-info-soft { --button-color: var(--btn-info); --button-soft: var(--btn-info-soft); }
-.btn-neutral-soft { --button-color: var(--btn-neutral-fg); --button-soft: var(--btn-neutral-soft); }
+.btn-primary-soft {
+  --button-color: var(--btn-primary);
+  --button-soft: var(--btn-primary-soft);
+}
+.btn-secondary-soft {
+  --button-color: var(--btn-secondary);
+  --button-soft: var(--btn-secondary-soft);
+}
+.btn-success-soft {
+  --button-color: var(--btn-success);
+  --button-soft: var(--btn-success-soft);
+}
+.btn-danger-soft {
+  --button-color: var(--btn-danger);
+  --button-soft: var(--btn-danger-soft);
+}
+.btn-warning-soft {
+  --button-color: var(--btn-warning);
+  --button-soft: var(--btn-warning-soft);
+}
+.btn-info-soft {
+  --button-color: var(--btn-info);
+  --button-soft: var(--btn-info-soft);
+}
+.btn-neutral-soft {
+  --button-color: var(--btn-neutral-fg);
+  --button-soft: var(--btn-neutral-soft);
+}
 
 .btn:hover,
 .btn-primary:hover,
@@ -881,7 +915,9 @@
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease;
+  transition:
+    color 0.12s ease,
+    border-color 0.12s ease;
 }
 
 .repo-tab:hover {
@@ -891,25 +927,6 @@
 .repo-tab-active {
   border-bottom-color: var(--accent-primary);
   color: var(--text-primary);
-}
-
-[data-theme="rainy"] .repo-page-header {
-  position: relative;
-  isolation: isolate;
-}
-
-[data-theme="rainy"] .repo-page-header::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image: repeating-linear-gradient(
-    112deg,
-    transparent 0 28px,
-    var(--accent-primary-soft) 29px 30px,
-    transparent 31px 48px
-  );
-  content: "";
-  pointer-events: none;
 }
 
 .mode-toggle-btn {

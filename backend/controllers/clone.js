@@ -29,6 +29,7 @@ async function fetchRepoName(apiUrl, repoId) {
   try {
     const { data } = await axios.get(`${apiUrl}/repositories/${repoId}`, {
       timeout: 70000, // covers a cold Render start
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     const repo = data?.repository || data;
     return repo?.name || null;
@@ -93,7 +94,7 @@ export async function cloneRepo(repoId, { api } = {}) {
     console.log(`Contacting ${apiUrl} ...`);
     const name = await fetchRepoName(apiUrl, repoId);
 
-    const folderName = safeFolderName(name, repoId);
+    let folderName = safeFolderName(name, repoId);
     targetDir = path.resolve(startDir, folderName);
 
     if (fs.existsSync(targetDir)) {
@@ -122,6 +123,25 @@ export async function cloneRepo(repoId, { api } = {}) {
       console.log("Log in to continue:");
       await loginCli();
       if (process.exitCode || !readConfig()?.token) return abort(); // login printed its error
+    }
+    // after the login block, before pull
+    if (!name) {
+      const authedName = await fetchRepoName(
+        apiUrl,
+        repoId,
+        readConfig()?.token,
+      );
+      const better = safeFolderName(authedName, repoId);
+      if (better !== folderName) {
+        const newDir = path.resolve(startDir, better);
+        if (!fs.existsSync(newDir)) {
+          process.chdir(startDir); // can't rename the cwd on Windows
+          await fs.promises.rename(targetDir, newDir);
+          targetDir = newDir;
+          folderName = better;
+          process.chdir(targetDir);
+        }
+      }
     }
 
     // 3. pull. Errors are printed by pull itself and set process.exitCode.

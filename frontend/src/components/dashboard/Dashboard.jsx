@@ -297,8 +297,8 @@ export default function Dashboard() {
   const [recentChannels, setRecentChannels] = useState([]);
 
   // Explore & Feed State
-  const [feedItems, setFeedItems] = useState(
-    () => (seedDataEnabled ? SEEDED_EXPLORE_FEED : []),
+  const [feedItems, setFeedItems] = useState(() =>
+    seedDataEnabled ? SEEDED_EXPLORE_FEED : [],
   );
   const [feedFilter, setFeedFilter] = useState("ALL"); // ALL | release | blog
   const [newPostTitle, setNewPostTitle] = useState("");
@@ -415,37 +415,36 @@ export default function Dashboard() {
   }, []);
 
   // ── Fetch real channels whenever a repo is selected (sidebar + studio view) ──
-  const fetchWorkspaceChannels = useCallback(async (repoId) => {
-    // Skip fetching for seed/demo ids (no matching DB document)
-    if (
-      seedDataEnabled &&
-      repoId.startsWith("repo-") &&
-      isNaN(repoId.slice(5))
-    ) {
-      setChannels(
-        SEEDED_CHANNELS.map((c, i) => ({
-          _id: `seed-ch-${i}`,
-          name: c.name,
-          unread: c.unread,
-        })),
-      );
+  const fetchWorkspaceChannels = useCallback(
+    async (repoId) => {
+      // Skip fetching for seed/demo ids (no matching DB document)
+      if (seedDataEnabled && repoId.startsWith("repo-") && isNaN(repoId.slice(5))) {
+        setChannels(
+          SEEDED_CHANNELS.map((c, i) => ({
+            _id: `seed-ch-${i}`,
+            name: c.name,
+            unread: c.unread,
+          })),
+        );
+        setChannelsError("");
+        setChannelsLoading(false);
+        return;
+      }
+      setChannelsLoading(true);
       setChannelsError("");
-      setChannelsLoading(false);
-      return;
-    }
-    setChannelsLoading(true);
-    setChannelsError("");
-    try {
-      const res = await listChannels(repoId);
-      setChannels(res.data || []);
-      if (channelIdParam) setActiveChannelId(channelIdParam);
-    } catch {
-      setChannels([]);
-      setChannelsError("Couldn't load channels. Please try again.");
-    } finally {
-      setChannelsLoading(false);
-    }
-  }, [channelIdParam]);
+      try {
+        const res = await listChannels(repoId);
+        setChannels(res.data || []);
+        if (channelIdParam) setActiveChannelId(channelIdParam);
+      } catch {
+        setChannels([]);
+        setChannelsError("Couldn't load channels. Please try again.");
+      } finally {
+        setChannelsLoading(false);
+      }
+    },
+    [channelIdParam],
+  );
 
   useEffect(() => {
     if (!activeWorkspaceId) {
@@ -503,7 +502,7 @@ export default function Dashboard() {
         if (
           !previous ||
           (repo.starCount ?? repo.starsCount ?? 0) >
-          (previous.starCount ?? previous.starsCount ?? 0)
+            (previous.starCount ?? previous.starsCount ?? 0)
         ) {
           byOwnerAndName.set(key, repo);
         }
@@ -656,10 +655,10 @@ export default function Dashboard() {
       prev.map((item) =>
         item.id === feedId
           ? {
-            ...item,
-            reacted: !item.reacted,
-            reactions: item.reacted ? item.reactions - 1 : item.reactions + 1,
-          }
+              ...item,
+              reacted: !item.reacted,
+              reactions: item.reacted ? item.reactions - 1 : item.reactions + 1,
+            }
           : item,
       ),
     );
@@ -764,15 +763,12 @@ export default function Dashboard() {
               <div>
                 <div className="font-pixel text-base font-bold leading-none flex items-center gap-1.5">
                   <span>GitVerse</span>
-
                 </div>
                 <span className="text-xs" style={{ color: "var(--text-muted)" }}>
                   @{currentUsername} / studio
                 </span>
               </div>
             </button>
-
-
           </div>
 
           {/* Collapsible Sidebar Body */}
@@ -824,8 +820,9 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setActiveNav("repositories")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${activeNav === "repositories" ? "nav-item-active" : "komorebi-nav-item"
-                  }`}
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${
+                  activeNav === "repositories" ? "nav-item-active" : "komorebi-nav-item"
+                }`}
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="repository" />
@@ -842,8 +839,9 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setActiveNav("explore")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${activeNav === "explore" ? "nav-item-active" : "komorebi-nav-item"
-                  }`}
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${
+                  activeNav === "explore" ? "nav-item-active" : "komorebi-nav-item"
+                }`}
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="explore" />
@@ -870,13 +868,15 @@ export default function Dashboard() {
                     : "Open a repo to see its commits and files"
                 }
                 onClick={() => setActiveNav("commits")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent ${activeWorkspace ? "cursor-pointer" : "opacity-40 cursor-not-allowed"
-                  } ${activeNav === "commits" || activeNav === "snapshots"
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent ${
+                  activeWorkspace ? "cursor-pointer" : "opacity-40 cursor-not-allowed"
+                } ${
+                  activeNav === "commits" || activeNav === "snapshots"
                     ? "nav-item-active"
                     : activeWorkspace
                       ? "komorebi-nav-item"
                       : ""
-                  }`}
+                }`}
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="commit" />
@@ -895,8 +895,9 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setActiveNav("issues")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${activeNav === "issues" ? "nav-item-active" : "komorebi-nav-item"
-                  }`}
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${
+                  activeNav === "issues" ? "nav-item-active" : "komorebi-nav-item"
+                }`}
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="issue" />
@@ -916,10 +917,11 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={() => setActiveNav("studio")}
-                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${activeNav === "studio" || activeNav === "channels"
-                  ? "nav-item-active"
-                  : "komorebi-nav-item"
-                  }`}
+                className={`w-full flex items-center justify-between px-2.5 py-2 text-xs rounded border border-transparent cursor-pointer ${
+                  activeNav === "studio" || activeNav === "channels"
+                    ? "nav-item-active"
+                    : "komorebi-nav-item"
+                }`}
               >
                 <span className="flex items-center gap-2">
                   <PixelIcon name="channel" />
@@ -1100,15 +1102,16 @@ export default function Dashboard() {
             </span>
           </div>
 
-          {/* Right Action Controls: Quick Search | Day/Night | Palette | New Repo */}
+          {/* Right Action Controls: Search | Appearance | Theme | New Repo */}
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
+              aria-label="Open command palette"
               className="komorebi-btn px-2.5 py-1 text-xs flex items-center gap-2"
               style={{ color: "var(--text-secondary)" }}
             >
-              <span>Quick search...</span>
+              <span>Search...</span>
               <kbd
                 className="font-mono-code text-xs px-1 rounded border"
                 style={{
@@ -1123,7 +1126,10 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={handleToggleMode}
-              title="Toggle Day (Light) / Night (Dark) Mode"
+              title={mode === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              aria-label={
+                mode === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"
+              }
               className="mode-toggle-btn px-2.5 py-1 font-pixel text-xs font-bold flex items-center gap-1.5"
             >
               <span style={{ color: "var(--accent-warm)" }}>
@@ -1132,50 +1138,72 @@ export default function Dashboard() {
               <span>{mode === "dark" ? "NIGHT" : "DAY"}</span>
             </button>
 
-            <div className="palette-menu">
+            {/* Theme / Palette Selector */}
+            <div className="palette-menu relative">
               <button
                 type="button"
-                className="btn px-2.5 py-1 text-xs"
+                className="btn px-2.5 py-1 text-xs flex items-center gap-1.5"
                 aria-expanded={paletteOpen}
                 aria-haspopup="menu"
+                aria-label="Select color theme"
                 onClick={() => setPaletteOpen((open) => !open)}
               >
                 <span
-                  className="w-2.5 h-2.5 rounded-full"
+                  className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: `var(--palette-${theme})` }}
                 />
-                {ATMOSPHERES.find((item) => item.id === theme)?.label || "Palette"}
+                <span>
+                  {ATMOSPHERES.find((item) => item.id === theme)?.label || "Theme"}
+                </span>
+                <span className="text-[10px] opacity-60" aria-hidden="true">
+                  ▾
+                </span>
               </button>
+
               {paletteOpen && (
-                <div
-                  className="palette-menu-list"
-                  role="menu"
-                  aria-label="Choose atmosphere"
-                >
-                  {ATMOSPHERES.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={theme === item.id}
-                      className={`btn-ghost w-full justify-start px-2.5 py-1.5 text-xs ${theme === item.id ? "nav-item-active" : ""}`}
-                      onClick={() => {
-                        setTheme(item.id);
-                        setPaletteOpen(false);
-                        window.dispatchEvent(
-                          new CustomEvent("komorebi-theme-change", {
-                            detail: { theme: item.id, mode },
-                          }),
-                        );
-                      }}
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full"
-                        style={{ backgroundColor: `var(--palette-${item.id})` }}
-                      />
-                      {item.label}
-                    </button>
-                  ))}
+                <div className="palette-menu-list" role="menu" aria-label="Color theme">
+                  <div
+                    className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                    style={{ color: "var(--text-muted)" }}
+                  >
+                    Color Theme
+                  </div>
+                  {ATMOSPHERES.map((item) => {
+                    const isSelected = theme === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isSelected}
+                        className={`btn-ghost w-full justify-between px-2.5 py-1.5 text-xs flex items-center gap-2 ${
+                          isSelected ? "nav-item-active" : ""
+                        }`}
+                        onClick={() => {
+                          setTheme(item.id);
+                          setPaletteOpen(false);
+                          window.dispatchEvent(
+                            new CustomEvent("komorebi-theme-change", {
+                              detail: { theme: item.id, mode },
+                            }),
+                          );
+                        }}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: `var(--palette-${item.id})` }}
+                          />
+                          <span>{item.label}</span>
+                        </span>
+                        {isSelected && (
+                          <span className="text-[10px]" aria-hidden="true">
+                            ✓
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1183,11 +1211,13 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => setNewRepoOpen(true)}
+              title="Create a new repository"
               className="komorebi-btn-primary px-3 py-1 text-xs flex items-center gap-1.5"
             >
               <PixelIcon name="plus" size={14} />
               <span>New Repo</span>
             </button>
+
             <UserMenu />
           </div>
         </header>
@@ -1279,8 +1309,9 @@ export default function Dashboard() {
                         key={f.id}
                         type="button"
                         onClick={() => setVisibilityFilter(f.id)}
-                        className={`komorebi-btn px-2.5 py-1 text-xs ${visibilityFilter === f.id ? "btn-primary-soft" : ""
-                          }`}
+                        className={`komorebi-btn px-2.5 py-1 text-xs ${
+                          visibilityFilter === f.id ? "btn-primary-soft" : ""
+                        }`}
                       >
                         {f.label}
                       </button>
@@ -1878,8 +1909,9 @@ export default function Dashboard() {
                             <button
                               type="button"
                               onClick={() => handleToggleFeedReaction(item.id)}
-                              className={`komorebi-btn px-2.5 py-0.5 text-xs font-mono-code flex items-center gap-1.5 ${item.reacted ? "btn-primary-soft" : ""
-                                }`}
+                              className={`komorebi-btn px-2.5 py-0.5 text-xs font-mono-code flex items-center gap-1.5 ${
+                                item.reacted ? "btn-primary-soft" : ""
+                              }`}
                             >
                               <span>✿</span>
                               <span>{item.reactions}</span>
@@ -1890,10 +1922,12 @@ export default function Dashboard() {
                     })}
                   {!exploreQuery.trim() &&
                     feedItems.filter(
-                      (item) =>
-                        feedFilter === "ALL" || item.type === feedFilter,
+                      (item) => feedFilter === "ALL" || item.type === feedFilter,
                     ).length === 0 && (
-                      <div className="komorebi-card p-8 text-center text-xs" style={{ color: "var(--text-secondary)" }}>
+                      <div
+                        className="komorebi-card p-8 text-center text-xs"
+                        style={{ color: "var(--text-secondary)" }}
+                      >
                         Nothing new in your feed yet.
                       </div>
                     )}
@@ -1964,11 +1998,11 @@ export default function Dashboard() {
                       const displayedStarCount = Math.max(
                         0,
                         Number(starCount || 0) +
-                        (isStarred === Boolean(repo.isStarred)
-                          ? 0
-                          : isStarred
-                            ? 1
-                            : -1),
+                          (isStarred === Boolean(repo.isStarred)
+                            ? 0
+                            : isStarred
+                              ? 1
+                              : -1),
                       );
                       return (
                         <div
