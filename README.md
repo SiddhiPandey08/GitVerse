@@ -4,7 +4,7 @@
   <img src="./frontend/src/assets/logo.png" alt="GitVerse winking cat mascot" width="112" />
 </p>
 
-<p align="center"><strong>Code hosting with chat and calls inside every repository.</strong></p>
+<p align="center"><strong>Version control with chat and meetings inside every repository.</strong></p>
 
 <p align="center">
   <a href="https://git-verse-olive.vercel.app/"><img src="https://img.shields.io/badge/Live%20demo-GitVerse-2ea44f" alt="Live demo" /></a>
@@ -12,9 +12,7 @@
   <img src="https://img.shields.io/badge/License-ISC-blue" alt="ISC license declared in backend package metadata" />
 </p>
 
-GitVerse is a full-stack code-hosting platform with a custom `gitv` CLI and
-repository-scoped collaboration: persistent chat channels and live video
-meetings sit alongside files, commits, and issues.
+GitVerse is a full-stack version control platform with a custom gitv CLI and repository-scoped collaboration. Each repository has persistent chat channels and live video meetings next to its files, commits and issues, so a team can ship and discuss in one place.
 
 ## Try the live demo
 

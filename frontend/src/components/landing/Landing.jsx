@@ -837,7 +837,7 @@ export default function LandingPage() {
               as="h1"
               immediate
               delay={0.12}
-              text="Code hosting with chat and calls inside every repo."
+              text="Version control with built-in collaboration: real-time channels, WebRTC meetings and a custom CLI."
               className="gv-font-pixel text-4xl sm:text-5xl lg:text-[4rem] font-bold leading-[1.06] tracking-tight"
             />
 
@@ -1492,7 +1492,10 @@ export default function LandingPage() {
                   className="text-sm leading-relaxed max-w-xs"
                   style={{ color: "var(--fg-muted)" }}
                 >
-                  Code hosting with chat and calls inside every repo.
+                  GitVerse is a full-stack version control platform with a custom gitv
+                  CLI and repository-scoped collaboration. Each repository has
+                  persistent chat channels and live video meetings next to its files,
+                  commits and issues, so a team can ship and discuss in one place.{" "}
                 </p>
               </div>
 
