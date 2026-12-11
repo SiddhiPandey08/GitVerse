@@ -837,7 +837,7 @@ export default function LandingPage() {
               as="h1"
               immediate
               delay={0.12}
-              text="Version control with built-in collaboration: real-time channels, WebRTC meetings and a custom CLI."
+              text="Version control with built-in real-time collaboration and a custom CLI."
               className="gv-font-pixel text-4xl sm:text-5xl lg:text-[4rem] font-bold leading-[1.06] tracking-tight"
             />
 
