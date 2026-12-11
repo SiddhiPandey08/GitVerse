@@ -847,10 +847,7 @@ export default function LandingPage() {
               transition={{ duration: 0.55, delay: 0.32, ease: EASE }}
               className="text-base sm:text-lg max-w-xl mx-auto"
               style={{ color: "var(--fg-muted)" }}
-            >
-              Snapshots, diffs, live channels and P2P calls, all from the{" "}
-              <code>gitv</code> CLI.
-            </motion.p>
+            ></motion.p>
 
             <motion.div
               initial={{ opacity: 0, y: 12 }}
