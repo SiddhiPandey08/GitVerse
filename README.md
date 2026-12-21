@@ -18,7 +18,7 @@ GitVerse is a full-stack version control platform with a custom gitv CLI and rep
 
 - **App:** [git-verse-olive.vercel.app](https://git-verse-olive.vercel.app/)
 - **Email:** `demo@seed.gitverse.dev`
-- **Password:** `Password123!` (from the backend seed script)
+- **Password:** `Password123!` 
 
 <!-- TODO: Capture the dashboard and save it as docs/screenshots/dashboard.png. -->
 <!-- ![GitVerse dashboard](./docs/screenshots/dashboard.png) -->
@@ -55,17 +55,41 @@ pull-request workflow.
 
 ### Collaboration model
 
-| Role         | Capabilities                                                                                 |
-| ------------ | -------------------------------------------------------------------------------------------- |
-| Owner        | Manage repository settings and collaborators, review-request status, and owner-side reverts. |
-| Collaborator | Push commits and participate in repository chat and meetings.                                |
-| Viewer       | View public repositories ; can request for collaboration through opening an issue.           |
+GitVerse has three roles per repository. There is no separate "contributor"
+role and no pull-request workflow: work lands through direct pushes, and
+review is an optional flag after the fact.
 
-Repository owners add collaborators. Viewers can request access, which the
-owner can grant. The collaboration flow is based on direct pushes; there is no
-pull-request workflow in the current application. A contributor can optionally
-mark a commit as needing review, and the repository owner can mark it reviewed.
-Owners can also create a revert commit from the web app.
+| Capability                                 | Owner | Collaborator | Viewer (public repo) |
+| ------------------------------------------ | :---: | :----------: | :------------------: |
+| Browse files, commits, diffs, issues       |   ✓   |      ✓       |          ✓           |
+| Open issues                                |   ✓   |      ✓       |          ✓           |
+| Request collaboration (via an issue)       |  n/a  |     n/a      |          ✓           |
+| Push commits with `gitv`                   |   ✓   |      ✓       |          ✗           |
+| Flag a commit as needing review            |   ✓   |      ✓       |          ✗           |
+| Chat in repository channels                |   ✓   |      ✓       |          ✓           |
+| Start a meeting                            |   ✓   |      ✓       |          ✗           |
+| Join a live meeting                        |   ✓   |      ✓       |     ✓ (as viewer)    |
+| Mark a commit reviewed                     |   ✓   |      ✗       |          ✗           |
+| Revert a commit from the web app           |   ✓   |      ✗       |          ✗           |
+| Add or remove collaborators, edit settings |   ✓   |      ✗       |          ✗           |
+
+Private repositories are visible only to the owner and collaborators.
+
+**How someone becomes a collaborator**
+
+1. A viewer finds a bug or has a fix and opens an issue marked as a
+   collaboration request.
+2. The owner reviews the request and approves it (or declines it).
+3. On approval the viewer becomes a collaborator and can push immediately.
+   The owner can also add collaborators directly.
+
+**How changes are reviewed**
+
+1. A collaborator commits with `gitv commit "message" --review` and pushes.
+2. The commit appears in the repository as needing review.
+3. The owner inspects the diff and marks it reviewed, or reverts it from the
+   web app. A web revert creates a new revert commit in the remote history.
+   `gitv revert` is separate and only restores local files.
 
 ### Chat and meetings
 
@@ -88,6 +112,62 @@ Owners can also create a revert commit from the web app.
 - Scroll-driven landing page sections built with GSAP ScrollTrigger.
 - Material UI theming with four color atmospheres (Sakura, Matcha, Rainy, and
   Sunset), each available in light and dark modes.
+
+## User flow
+
+### Owner
+
+```mermaid
+flowchart LR
+  A["Sign up / log in"] --> B["Create repository<br/>(public or private)"]
+  B --> C["gitv init, gitv login"]
+  C --> D["gitv add, commit, push"]
+  D --> E["Invite collaborators<br/>or approve requests"]
+  E --> F["Chat and meet<br/>in the repository"]
+  F --> G["Review flagged commits<br/>or revert"]
+```
+
+<!-- TODO: Capture the owner flow (create repository, copy the init command, review a commit) as docs/screenshots/flow-owner.png. -->
+<!-- ![Owner flow](./docs/screenshots/flow-owner.png) -->
+
+### Viewer to collaborator
+
+```mermaid
+sequenceDiagram
+  participant V as Viewer
+  participant R as Repository
+  participant O as Owner
+  V->>R: Browse a public repository
+  V->>R: Join chat or a live meeting
+  V->>R: Open an issue requesting collaboration
+  R->>O: Request appears in issues
+  O->>R: Approve
+  R->>V: Viewer becomes collaborator
+  V->>R: gitv clone, edit, commit --review, push
+  O->>R: Mark reviewed (or revert)
+```
+
+<!-- TODO: Capture a collaboration request and its approval as docs/screenshots/flow-collaboration-request.png. -->
+<!-- ![Collaboration request flow](./docs/screenshots/flow-collaboration-request.png) -->
+
+### Step by step
+
+1. **Sign up or log in** on the web app (JWT session).
+2. **Create a repository.** The owner creates it in the web app and copies
+   its 24-character ID and the `--api` command shown there.
+3. **Link a local folder.** Run `gitv init <repoId> --api <url>` (or
+   `gitv clone <repoId>` to start from existing files), then `gitv login`.
+4. **Commit and push.** `gitv add`, `gitv commit "message" [--review]`,
+   `gitv push`. Files go to object storage through signed URLs.
+5. **Collaborate.** Teammates `gitv pull`, push their own commits, and use
+   the repository's chat channels and meeting space.
+6. **Review and recover.** The owner marks flagged commits reviewed or
+   reverts a commit from the web app.
+7. **Discover.** Other users find the repository through Explore and the
+   dashboard feed, and can start the viewer-to-collaborator flow above.
+
+<!-- TODO: Capture a repository chat channel and an in-progress meeting as docs/screenshots/flow-chat-meeting.png. -->
+<!-- ![Repository chat and meeting](./docs/screenshots/flow-chat-meeting.png) -->
 
 ## The `gitv` CLI
 
@@ -372,9 +452,7 @@ setup changes.
 ## License
 
 `backend/package.json` declares the ISC license. There is currently no root
-`LICENSE` file; add one if you need the full license text distributed with the
-repository.
-
+`LICENSE` file.
 ## Author
 
 [Siddhi Pandey](https://github.com/SiddhiPandey08)
